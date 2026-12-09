@@ -1,0 +1,240 @@
+import { useState } from 'preact/hooks';
+import { Gift, Plus, Flame, Trophy } from 'lucide-preact';
+import { useKlic, useKlice, id } from '../jadro/uloziste.js';
+import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY } from '../jadro/model.js';
+import { poslednichDni, posun, dnes, nazevDne, minuty, hezkyDen } from '../jadro/datum.js';
+import { Tecka, Smazat, Panel, oznam } from '../komponenty.jsx';
+
+function Tyden({ dny }) {
+  const data = dny.map((d) => ({ d, m: minutyPodleKategorii(nactiDen(d)) }));
+  const max = Math.max(60, ...data.map((x) => Object.values(x.m).reduce((a, b) => a + b, 0)));
+  const pouzite = KATEGORIE.filter((k) => data.some((x) => x.m[k.id]));
+  return (
+    <section class="karta" aria-labelledby="tyden-nadpis">
+      <div class="karta-hlava">
+        <h2 id="tyden-nadpis">Posledních 7 dní</h2>
+      </div>
+      {pouzite.length === 0 ? (
+        <p class="prazdne">Až začneš zapisovat čas, uvidíš tu graf týdne.</p>
+      ) : (
+        <>
+          <div class="sloupce" role="img" aria-label="Čas podle kategorií za posledních 7 dní">
+            {data.map((x) => (
+              <div class="sloupec-graf" title={hezkyDen(x.d)}>
+                {pouzite.map((k) =>
+                  x.m[k.id] ? <div style={{ height: `${(x.m[k.id] / max) * 100}%`, background: `var(--k-${k.id})`, borderTop: '1px solid var(--povrch)' }} title={`${k.nazev}: ${minuty(x.m[k.id])}`} /> : null
+                )}
+              </div>
+            ))}
+          </div>
+          <div class="osa" aria-hidden="true">
+            {data.map((x) => (
+              <span>{nazevDne(x.d).slice(0, 2)}</span>
+            ))}
+          </div>
+          <div class="legenda">
+            {pouzite.map((k) => (
+              <span>
+                <Tecka kat={k.id} /> {k.nazev}
+              </span>
+            ))}
+          </div>
+          <details style={{ marginTop: 12 }}>
+            <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
+              Zobrazit jako tabulku
+            </summary>
+            <table class="serie male">
+              <thead>
+                <tr>
+                  <th scope="col">Den</th>
+                  {pouzite.map((k) => (
+                    <th scope="col">{k.nazev}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((x) => (
+                  <tr>
+                    <th scope="row">{hezkyDen(x.d)}</th>
+                    {pouzite.map((k) => (
+                      <td>{x.m[k.id] ? Math.round(x.m[k.id]) : ''}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Odmeny() {
+  const [odmeny, setOdmeny] = useKlic('odmeny', VYCHOZI_ODMENY);
+  const [novaPanel, setNovaPanel] = useState(false);
+  const [nazev, setNazev] = useState('');
+  const [cena, setCena] = useState(100);
+  const body = celkemBodu();
+  const vybrat = (o) => {
+    if (body.zbyva < o.cena) return;
+    if (!confirm(`Vybrat odměnu „${o.nazev}“ za ${o.cena} bodů?`)) return;
+    setOdmeny({ ...odmeny, vybrano: [...odmeny.vybrano, { id: id(), odmenaId: o.id, nazev: o.nazev, cena: o.cena, kdy: Date.now() }] });
+    oznam(`Užij si to: ${o.nazev}`);
+  };
+  return (
+    <section class="karta" aria-labelledby="odmeny-nadpis">
+      <div class="karta-hlava">
+        <h2 id="odmeny-nadpis">
+          <Gift size={20} aria-hidden="true" /> Odměny
+        </h2>
+        <button type="button" class="tl" onClick={() => setNovaPanel(true)}>
+          <Plus size={18} /> Nová
+        </button>
+      </div>
+      <ul class="seznam">
+        {odmeny.katalog.map((o) => {
+          const lze = body.zbyva >= o.cena;
+          return (
+            <li key={o.id}>
+              <div class="roste">
+                <div style={{ fontWeight: 650 }}>{o.nazev}</div>
+                <div class="male tlumene cisla">
+                  {o.cena} bodů{!lze && ` · chybí ${o.cena - body.zbyva}`}
+                </div>
+              </div>
+              <button type="button" class={`tl ${lze ? 'zelene' : ''}`} disabled={!lze} onClick={() => vybrat(o)}>
+                Vybrat
+              </button>
+              <Smazat popis={`Smazat odměnu ${o.nazev}`} akce={() => confirm(`Smazat odměnu „${o.nazev}“?`) && setOdmeny({ ...odmeny, katalog: odmeny.katalog.filter((x) => x.id !== o.id) })} />
+            </li>
+          );
+        })}
+      </ul>
+      {odmeny.vybrano.length > 0 && (
+        <details style={{ marginTop: 12 }}>
+          <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
+            Vybrané odměny ({odmeny.vybrano.length})
+          </summary>
+          <ul class="seznam">
+            {[...odmeny.vybrano].reverse().map((v) => (
+              <li>
+                <span class="roste">{v.nazev}</span>
+                <span class="male tlumene cisla">
+                  −{v.cena} · {new Date(v.kdy).toLocaleDateString('cs-CZ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {novaPanel && (
+        <Panel nadpis="Nová odměna" zavrit={() => setNovaPanel(false)}>
+          <div class="sloupec">
+            <label class="pole">
+              <span>Odměna</span>
+              <input class="vstup" value={nazev} onInput={(e) => setNazev(e.target.value)} placeholder="Třeba: nové tričko do gymu" />
+            </label>
+            <label class="pole">
+              <span>Cena v bodech</span>
+              <input class="vstup" type="number" inputMode="numeric" min="10" step="10" value={cena} onInput={(e) => setCena(Number(e.target.value))} />
+            </label>
+            <p class="napoveda">Pro představu: hodina práce na webu je asi 6 bodů, splněný úkol z plánu 5 bodů, trénink 15 bodů.</p>
+            <button
+              type="button"
+              class="tl hlavni"
+              disabled={!nazev.trim() || !(cena > 0)}
+              onClick={() => {
+                setOdmeny({ ...odmeny, katalog: [...odmeny.katalog, { id: id(), nazev: nazev.trim(), cena }] });
+                setNazev('');
+                setNovaPanel(false);
+              }}
+            >
+              Přidat
+            </button>
+          </div>
+        </Panel>
+      )}
+    </section>
+  );
+}
+
+export function Prehled() {
+  const dny = poslednichDni(7);
+  useKlice([...dny.map(klicDne), klicDne(posun(dnes(), 1)), 'odmeny']);
+  const body = celkemBodu();
+  let prod = 0;
+  let flak = 0;
+  let bodyTyden = 0;
+  for (const d of dny) {
+    const den = nactiDen(d);
+    const m = minutyPodleKategorii(den);
+    prod += PRODUKTIVNI.reduce((s, k) => s + (m[k] || 0), 0);
+    flak += m.flakani || 0;
+    bodyTyden += bodyDne(den).b + bonusPlanovani(d);
+  }
+  return (
+    <>
+      <header class="hlavicka">
+        <div>
+          <div class="rukopis podnadpis">Jak mi to jde</div>
+          <h1>Přehled</h1>
+        </div>
+      </header>
+      <div class="dlazdice">
+        <div>
+          <div class="popisek">Produktivně za týden</div>
+          <div class="hodnota">{minuty(prod)}</div>
+        </div>
+        <div>
+          <div class="popisek">Flákání za týden</div>
+          <div class="hodnota" style={{ color: flak > 0 ? 'var(--k-flakani)' : undefined }}>
+            {minuty(flak)}
+          </div>
+        </div>
+        <div>
+          <div class="popisek radek" style={{ gap: 4 }}>
+            <Trophy size={14} aria-hidden="true" /> Body za týden
+          </div>
+          <div class="hodnota">{bodyTyden}</div>
+        </div>
+        <div>
+          <div class="popisek radek" style={{ gap: 4 }}>
+            <Flame size={14} aria-hidden="true" /> Série plánů
+          </div>
+          <div class="hodnota">{serie()} dní</div>
+        </div>
+      </div>
+      <Tyden dny={dny} />
+      <section class="karta">
+        <div class="radek mezera">
+          <div>
+            <div class="male tlumene" style={{ fontWeight: 650 }}>
+              Body k utracení
+            </div>
+            <div class="stopky" style={{ fontSize: 36 }}>
+              {body.zbyva}
+            </div>
+          </div>
+          <div class="male tlumene cisla" style={{ textAlign: 'right' }}>
+            získáno {body.ziskano}
+            <br />
+            utraceno {body.utraceno}
+          </div>
+        </div>
+        <details style={{ marginTop: 8 }}>
+          <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
+            Jak se body počítají
+          </summary>
+          <ul class="male tlumene">
+            <li>Každých 10 minut produktivní práce: 1 bod (Akademie 1,5, gym 1,2).</li>
+            <li>10 minut flákání: −1 bod.</li>
+            <li>Splněný úkol z plánu: 5 bodů, celý plán (aspoň 3 úkoly): +20.</li>
+            <li>Deník: 5 bodů, trénink: 15 bodů, večerní plán na další den: 10 bodů.</li>
+          </ul>
+        </details>
+      </section>
+      <Odmeny />
+    </>
+  );
+}
