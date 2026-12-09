@@ -9,7 +9,11 @@ const API = 'https://api.github.com';
 const STAV = 'mistni:sync';
 const TAJNE = 'mistni:tajne';
 
+// Klíče „hlidac:*“ zapisuje jen zkratka na iPhonu, aplikace je pouze čte.
+const JEN_CIST = (k) => k.startsWith('hlidac:');
+
 export function soubor(klic) {
+  if (JEN_CIST(klic)) return 'hlidac.json';
   const m = klic.match(/^(den|chat):(\d{4}-\d{2})/);
   return m ? `${m[2]}.json` : 'zaklad.json';
 }
@@ -63,7 +67,7 @@ function base64(text) {
 }
 
 function klicePro(nazev) {
-  return vsechnyKlice().filter((k) => !k.startsWith('mistni:') && soubor(k) === nazev);
+  return vsechnyKlice().filter((k) => !k.startsWith('mistni:') && !JEN_CIST(k) && soubor(k) === nazev);
 }
 
 function obsahSouboru(nazev) {
@@ -115,7 +119,10 @@ async function provedSync() {
         const vKlice = new Set(Object.keys(data));
         for (const [k, z] of Object.entries(data)) {
           const mam = zaznam(k);
-          if (!mam || z._t > mam._t) {
+          if (JEN_CIST(k)) {
+            prevezmi(k, z);
+            prevzato++;
+          } else if (!mam || z._t > mam._t) {
             prevezmi(k, z);
             prevzato++;
           } else if (mam._t > z._t) nahrat = true;

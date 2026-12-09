@@ -9,6 +9,7 @@ import { Vice } from './obrazovky/Vice.jsx';
 import { Gym } from './obrazovky/Gym.jsx';
 import { Vlak } from './obrazovky/Vlak.jsx';
 import { Akademie } from './obrazovky/Akademie.jsx';
+import { Hlidac } from './obrazovky/Hlidac.jsx';
 import { Nastaveni } from './obrazovky/Nastaveni.jsx';
 import { spustBudicek } from './jadro/budicek.js';
 
@@ -20,8 +21,8 @@ const NAV = [
   { cesta: 'vice', nazev: 'Více', Ikona: LayoutGrid },
 ];
 
-const OBRAZOVKY = { dnes: Dnes, plan: Plan, projekty: Projekty, prehled: Prehled, vice: Vice, gym: Gym, vlak: Vlak, akademie: Akademie, nastaveni: Nastaveni };
-const POD_VICE = ['gym', 'vlak', 'akademie', 'nastaveni'];
+const OBRAZOVKY = { dnes: Dnes, plan: Plan, projekty: Projekty, prehled: Prehled, vice: Vice, gym: Gym, vlak: Vlak, akademie: Akademie, hlidac: Hlidac, nastaveni: Nastaveni };
+const POD_VICE = ['gym', 'vlak', 'akademie', 'hlidac', 'nastaveni'];
 
 function ctiCestu() {
   const h = location.hash.replace(/^#\/?/, '');

@@ -1,4 +1,4 @@
-import { Dumbbell, Train, GraduationCap, Settings, ChevronRight, RefreshCw } from 'lucide-preact';
+import { Dumbbell, Train, GraduationCap, Settings, ChevronRight, RefreshCw, ShieldCheck } from 'lucide-preact';
 import { useKlic } from '../jadro/uloziste.js';
 import { nastaveno } from '../jadro/sync.js';
 
@@ -6,6 +6,7 @@ const POLOZKY = [
   { href: '#/gym', nazev: 'Gym', popis: 'Trénink, série a váhy', Ikona: Dumbbell },
   { href: '#/vlak', nazev: 'Ve vlaku', popis: 'Co dělat na cestě', Ikona: Train },
   { href: '#/akademie', nazev: 'Claude Akademie', popis: 'Úlohy a lekce', Ikona: GraduationCap },
+  { href: '#/hlidac', nazev: 'Hlídač', popis: 'YouTube a Instagram na iPhonu, budíček', Ikona: ShieldCheck },
   { href: '#/nastaveni', nazev: 'Nastavení', popis: 'Claude, synchronizace, budíček, záloha', Ikona: Settings },
 ];
 

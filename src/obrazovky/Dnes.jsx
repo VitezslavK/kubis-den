@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ChevronLeft, ChevronRight, Square, Play, Plus, Moon, Utensils, NotebookPen, Clock, ListChecks, Train, Flame, Dumbbell } from 'lucide-preact';
+import { ChevronLeft, ChevronRight, Square, Play, Plus, Moon, Utensils, NotebookPen, Clock, ListChecks, Train, Flame, Dumbbell, Smartphone } from 'lucide-preact';
 import { useKlic, id } from '../jadro/uloziste.js';
 import { upravDen, bodyDne, KAT, minutyPodleKategorii, nactiDen } from '../jadro/model.js';
 import { dnes, zitra, posun, hezkyDen, dlouhyDen, cas, minuty, stopky, naHodiny } from '../jadro/datum.js';
 import { useDen, PlanSeznam, ZaznamPanel, spustCasovac, zastavCasovac, seznamZaznamu } from './spolecne.jsx';
 import { Tecka, VyberKategorie, Smazat, Prazdne } from '../komponenty.jsx';
-import { celkemBodu, serie } from '../jadro/model.js';
+import { celkemBodu, serie, socialniDne } from '../jadro/model.js';
 
 const RYCHLE = ['prace', 'weby', 'akademie', 'skola', 'gym', 'jidlo', 'odpocinek', 'flakani'];
 
@@ -69,6 +69,52 @@ function Casovac() {
         <input type="checkbox" checked={vlak} onChange={(e) => setVlak(e.target.checked)} style={{ width: 20, height: 20 }} />
         <Train size={16} aria-hidden="true" /> Jsem ve vlaku
       </label>
+    </section>
+  );
+}
+
+function Pruh({ nazev, min, limit }) {
+  const pres = limit && min >= limit;
+  return (
+    <div class="sloupec" style={{ gap: 4 }}>
+      <div class="radek mezera male">
+        <strong>{nazev}</strong>
+        <span class="cisla" style={{ color: pres ? 'var(--k-flakani)' : undefined, fontWeight: 700 }}>
+          {minuty(min)}
+          {limit ? ` z ${minuty(limit)}` : ''}
+          {pres ? ' · limit vyčerpán' : ''}
+        </span>
+      </div>
+      {limit > 0 && (
+        <div class="ukazatel" aria-hidden="true">
+          <div style={{ width: `${Math.min(100, (min / limit) * 100)}%`, background: pres ? 'var(--k-flakani)' : 'var(--primarni)' }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SocialniSite({ datum }) {
+  useKlic('hlidac:telefon', null);
+  const s = socialniDne(datum);
+  if (!s) return null;
+  return (
+    <section class="karta" aria-labelledby="soc-nadpis">
+      <div class="karta-hlava">
+        <h2 id="soc-nadpis">
+          <Smartphone size={20} aria-hidden="true" /> YouTube a Instagram
+        </h2>
+        {s.reelsNe > 0 && <span class="stitek zeleny">reelsky ne {s.reelsNe}×</span>}
+      </div>
+      <div class="sloupec">
+        <Pruh nazev="YouTube" min={s.youtube} limit={s.limitYT} />
+        <Pruh nazev="Instagram" min={s.instagram} limit={s.limitIG} />
+      </div>
+      {s.odeslano && (
+        <p class="napoveda" style={{ marginBottom: 0 }}>
+          Z iPhonu, odesláno {new Date(s.odeslano).toLocaleString('cs-CZ', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.
+        </p>
+      )}
     </section>
   );
 }
@@ -268,6 +314,8 @@ export function Dnes() {
         </div>
         <PlanSeznam datum={datum} sCasovacem={jeDnes} />
       </section>
+
+      <SocialniSite datum={datum} />
 
       <Zaznamy datum={datum} />
 

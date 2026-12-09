@@ -7,7 +7,7 @@ Je to webová aplikace (PWA), kterou si přidáš na plochu. Funguje offline a d
 ## Fáze
 
 1. **Hlavní aplikace (hotovo):** Dnes, Plán s Claudem, Projekty, Přehled a odměny, Gym, Vlak, Akademie, Nastavení, offline režim, synchronizace přes GitHub.
-2. Hlídač na iPhonu přes Zkratky (YouTube po limitu pryč, Instagram se zeptá „Reelsky, nebo zprávy?“) a budíček ve 22:30.
+2. **Hlídač na iPhonu přes Zkratky (hotovo, čeká na vyzkoušení na iPhonu):** YouTube po limitu pryč, Instagram se zeptá „Reelsky, nebo zprávy?“, budíček ve 22:30 pošle čas z telefonu do aplikace. Návod je v aplikaci pod Více → Hlídač.
 3. Pomocník na Macu v horní liště: čte Čas u obrazovky a hlídá Safari.
 4. Statistiky a ladění.
 
@@ -29,3 +29,4 @@ Náhled z kořene `kubis studio` jde i přes `.claude/launch.json` (`kubis-den-d
 - `src/jadro/claude.js`: večerní rozhovor (streaming) a převod na plán (strukturovaný výstup), model `claude-opus-5-5` se záložním modelem při odmítnutí.
 - `src/jadro/model.js`: kategorie, struktura dne a body. Body se počítají z dat, takže sedí na všech zařízeních.
 - `public/sw.js` + `scripts/po-sestaveni.mjs`: offline režim.
+- `zkratky/generuj.py`: vyrobí a podepíše (`shortcuts sign`) zkratky Kubis Hlidac a Kubis Vecer do `public/zkratky/`. Hlídač si drží stav v iCloud Drive/Shortcuts/KubisDen/hlidac.json, Večer ho pošle do `data/hlidac.json` v datovém repu. Aplikace tenhle soubor jen čte (`hlidac:*`). `--test` vyrobí testovací verze do `zkratky/test/`.

@@ -1,5 +1,5 @@
 // Kategorie času, struktura dne a výpočet bodů.
-import { ziskej, uloz, vsechnyKlice } from './uloziste.js';
+import { ziskej, uloz, vsechnyKlice, zaznam } from './uloziste.js';
 import { posun, dnes } from './datum.js';
 
 export const KATEGORIE = [
@@ -59,6 +59,27 @@ export function produktivniMin(den) {
   return PRODUKTIVNI.reduce((s, k) => s + (m[k] || 0), 0);
 }
 
+// Data ze zkratky „Kubis Hlídač“ na iPhonu (YouTube a Instagram).
+export function hlidac() {
+  const z = zaznam('hlidac:telefon');
+  return z ? { ...z.v, odeslano: z.odeslano } : null;
+}
+
+const cislo = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
+
+export function socialniDne(datum) {
+  const h = hlidac();
+  if (!h) return null;
+  if (h.datum === datum) {
+    return { youtube: cislo(h.youtube), instagram: cislo(h.instagram), reelsNe: cislo(h.reels_ne), zpravy: cislo(h.zpravy), limitYT: cislo(h.limit_yt), limitIG: cislo(h.limit_ig), odeslano: h.odeslano };
+  }
+  for (const radek of String(h.historie || '').split('\n')) {
+    const [d, yt, ig, reels, zpr] = radek.split(';');
+    if (d === datum) return { youtube: cislo(yt), instagram: cislo(ig), reelsNe: cislo(reels), zpravy: cislo(zpr), limitYT: cislo(h.limit_yt), limitIG: cislo(h.limit_ig), odeslano: h.odeslano };
+  }
+  return null;
+}
+
 // Body se počítají z dat, neukládají se, takže jsou na všech zařízeních stejné.
 export function bodyDne(den) {
   let b = 0;
@@ -86,6 +107,18 @@ export function bodyDne(den) {
   if (den.trenink && den.trenink.cviky?.length) {
     rozpis.push({ co: 'Trénink', b: 15 });
     b += 15;
+  }
+  const soc = den.datum ? socialniDne(den.datum) : null;
+  if (soc) {
+    const minus = -Math.round((soc.youtube + soc.instagram) / 10);
+    if (minus) {
+      rozpis.push({ co: 'YouTube a Instagram', b: minus });
+      b += minus;
+    }
+    if (soc.reelsNe) {
+      rozpis.push({ co: `Odolal jsi reelskám (${soc.reelsNe}×)`, b: soc.reelsNe * 2 });
+      b += soc.reelsNe * 2;
+    }
   }
   return { b, rozpis };
 }

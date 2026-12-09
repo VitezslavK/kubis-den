@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Gift, Plus, Flame, Trophy } from 'lucide-preact';
 import { useKlic, useKlice, id } from '../jadro/uloziste.js';
-import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY } from '../jadro/model.js';
+import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY, socialniDne } from '../jadro/model.js';
 import { poslednichDni, posun, dnes, nazevDne, minuty, hezkyDen } from '../jadro/datum.js';
 import { Tecka, Smazat, Panel, oznam } from '../komponenty.jsx';
 
@@ -161,17 +161,24 @@ function Odmeny() {
 
 export function Prehled() {
   const dny = poslednichDni(7);
-  useKlice([...dny.map(klicDne), klicDne(posun(dnes(), 1)), 'odmeny']);
+  useKlice([...dny.map(klicDne), klicDne(posun(dnes(), 1)), 'odmeny', 'hlidac:telefon']);
   const body = celkemBodu();
   let prod = 0;
   let flak = 0;
   let bodyTyden = 0;
+  let socialni = 0;
+  let reelsNe = 0;
   for (const d of dny) {
     const den = nactiDen(d);
     const m = minutyPodleKategorii(den);
     prod += PRODUKTIVNI.reduce((s, k) => s + (m[k] || 0), 0);
     flak += m.flakani || 0;
     bodyTyden += bodyDne(den).b + bonusPlanovani(d);
+    const soc = socialniDne(d);
+    if (soc) {
+      socialni += soc.youtube + soc.instagram;
+      reelsNe += soc.reelsNe;
+    }
   }
   return (
     <>
@@ -191,6 +198,11 @@ export function Prehled() {
           <div class="hodnota" style={{ color: flak > 0 ? 'var(--k-flakani)' : undefined }}>
             {minuty(flak)}
           </div>
+        </div>
+        <div>
+          <div class="popisek">YouTube + Instagram za týden</div>
+          <div class="hodnota">{minuty(socialni)}</div>
+          {reelsNe > 0 && <div class="popisek">reelsky ne {reelsNe}×</div>}
         </div>
         <div>
           <div class="popisek radek" style={{ gap: 4 }}>
@@ -228,7 +240,8 @@ export function Prehled() {
           </summary>
           <ul class="male tlumene">
             <li>Každých 10 minut produktivní práce: 1 bod (Akademie 1,5, gym 1,2).</li>
-            <li>10 minut flákání: −1 bod.</li>
+            <li>10 minut flákání nebo YouTube a Instagramu (z iPhonu): −1 bod.</li>
+            <li>Každé odmítnutí reelsek: +2 body.</li>
             <li>Splněný úkol z plánu: 5 bodů, celý plán (aspoň 3 úkoly): +20.</li>
             <li>Deník: 5 bodů, trénink: 15 bodů, večerní plán na další den: 10 bodů.</li>
           </ul>

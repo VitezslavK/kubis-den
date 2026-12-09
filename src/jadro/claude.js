@@ -5,7 +5,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { ziskej } from './uloziste.js';
-import { KATEGORIE, KAT, nactiDen, minutyPodleKategorii, bodyDne, celkemBodu, serie, VYCHOZI_AKADEMIE, VYCHOZI_VLAK } from './model.js';
+import { KATEGORIE, KAT, socialniDne, nactiDen, minutyPodleKategorii, bodyDne, celkemBodu, serie, VYCHOZI_AKADEMIE, VYCHOZI_VLAK } from './model.js';
 import { dlouhyDen, posun, poslednichDni, cas, minuty } from './datum.js';
 
 export const VYCHOZI_MODEL = 'claude-opus-5-5';
@@ -53,6 +53,9 @@ export function kontext(cilovyDen) {
   radky.push('\nZÁZNAMY:');
   for (const z of d.zaznamy) radky.push(`- ${cas(z.od)}–${cas(z.do)} ${KAT[z.kat]?.nazev}${z.popis ? ': ' + z.popis : ''}${z.vlak ? ' (ve vlaku)' : ''}`);
 
+  const soc = socialniDne(dnesek);
+  if (soc) radky.push(`\nTELEFON DNES (hlídač): YouTube ${minuty(soc.youtube)}${soc.limitYT ? ' z limitu ' + minuty(soc.limitYT) : ''}, Instagram ${minuty(soc.instagram)}, reelsky odmítnuty ${soc.reelsNe}×, Instagram jen na zprávy ${soc.zpravy}×.`);
+
   if (d.jidlo.length) {
     radky.push('\nJÍDLO:');
     for (const j of d.jidlo) radky.push(`- ${j.cas} ${j.co}`);
@@ -66,7 +69,8 @@ export function kontext(cilovyDen) {
   for (const den of poslednichDni(7, dnesek)) {
     const mm = minutyPodleKategorii(nactiDen(den));
     const prod = KATEGORIE.filter((k) => k.vaha > 0).reduce((s, k) => s + (mm[k.id] || 0), 0);
-    radky.push(`- ${den}: ${minuty(prod)} / ${minuty(mm.flakani || 0)}`);
+    const s7 = socialniDne(den);
+    radky.push(`- ${den}: ${minuty(prod)} / ${minuty(mm.flakani || 0)}${s7 ? ` (+ YouTube a Instagram ${minuty(s7.youtube + s7.instagram)})` : ''}`);
   }
 
   const projekty = (ziskej('projekty', []) || []).filter((p) => !p.archiv);
