@@ -141,7 +141,6 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var pripominam = false
     var poNacteni: [() -> Void] = []
     var okno: OknoAplikace!
-    var opravduUkoncit = false
     var spustenoPoPrihlaseni = false
     var posledniZapisDoAplikace = Date.distantPast
     // Token a repo z Nastavení aplikace (mistni:tajne).
@@ -182,9 +181,6 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = hlavniMenu()
         okno = OknoAplikace(adresa: URL(string: ADRESA_APLIKACE)!)
         if !spustenoPoPrihlaseni { okno.ukaz() }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.opravduUkoncit = true
-        }
         if let tl = lista.button {
             tl.image = NSImage(systemSymbolName: "hourglass", accessibilityDescription: "Kubis Productive")
             tl.imagePosition = .imageLeading
@@ -210,13 +206,9 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return false
     }
 
-    // ⌘Q i „Ukončit“ v Docku jen schovají okno, aby hlídač nešel omylem vypnout.
-    func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
-        if opravduUkoncit { return .terminateNow }
-        okno.okno.orderOut(nil)
-        NSApp.hide(nil)
-        return .terminateCancel
-    }
+    // ⌘Q i „Ukončit“ v Docku aplikaci opravdu ukončí (i s hlídačem), stav se uloží
+    // v applicationWillTerminate. Zavření okna (červené tlačítko, ⌘W) jen schová okno.
+    func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply { .terminateNow }
 
     func hlavniMenu() -> NSMenu {
         let hlavni = NSMenu()
@@ -234,10 +226,10 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return i
         }
         pridej("Kubis Productive", [
-            pol("Skrýt okno", #selector(schovejOkno), "q", cil: self),
+            pol("Skrýt Kubis Productive", #selector(NSApplication.hide(_:)), "h"),
             pol("Skrýt ostatní", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
-            pol("Ukončit i hlídač", #selector(ukoncit), ""),
+            pol("Ukončit Kubis Productive", #selector(ukoncit), "q", cil: self),
         ])
         pridej("Úpravy", [
             pol("Zpět", Selector(("undo:")), "z"),
@@ -258,7 +250,6 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return hlavni
     }
 
-    @objc func schovejOkno() { okno.okno.orderOut(nil); NSApp.hide(nil) }
     @objc func obnovOkno() { okno.obnov() }
 
     // MARK: Měření
@@ -660,7 +651,6 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func odesliTed() { odesli(rucne: true) }
     @objc func ukoncit() {
         ulozStav()
-        opravduUkoncit = true
         NSApp.terminate(nil)
     }
 

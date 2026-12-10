@@ -1,4 +1,6 @@
-import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed, Laptop } from 'lucide-preact';
+import { useEffect, useState } from 'preact/hooks';
+import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed, Laptop, LayoutGrid, Copy } from 'lucide-preact';
+import { oznam } from '../komponenty.jsx';
 import { useKlic } from '../jadro/uloziste.js';
 import { hlidac, ZDROJE } from '../jadro/model.js';
 import { nastaveno } from '../jadro/sync.js';
@@ -32,6 +34,62 @@ function StavZdroje({ klic, nazev }) {
       )}
       <span>{h ? `${nazev}: data dorazila ${h.odeslano ? new Date(h.odeslano).toLocaleString('cs-CZ') : ''}.` : CEKA[klic]}</span>
     </p>
+  );
+}
+
+const WIDGET = './widget/Kubis%20Productive.js';
+
+// Skript se načte dopředu, aby šel zkopírovat hned po klepnutí (Safari na iPhonu
+// dovolí zápis do schránky jen přímo v reakci na klepnutí).
+function WidgetKarta() {
+  const [skript, setSkript] = useState('');
+  useEffect(() => {
+    fetch(WIDGET)
+      .then((r) => (r.ok ? r.text() : ''))
+      .then(setSkript)
+      .catch(() => {});
+  }, []);
+  const kopiruj = async () => {
+    try {
+      await navigator.clipboard.writeText(skript);
+      oznam('Skript zkopírován, vlož ho do Scriptable');
+    } catch {
+      oznam('Kopírování nejde, otevři skript odkazem a zkopíruj ho ručně');
+    }
+  };
+  return (
+    <section class="karta" aria-labelledby="h-widget">
+      <div class="karta-hlava">
+        <h2 id="h-widget">
+          <LayoutGrid size={20} aria-hidden="true" /> Widget na plochu iPhonu
+        </h2>
+      </div>
+      <p class="male" style={{ marginTop: 0 }}>
+        Ukazuje dnešní každodenní aktivity: kolik máš splněno, co zbývá a v kolik. Je v malé, střední i velké velikosti a na zamčené obrazovce.
+      </p>
+      <ol class="male" style={{ margin: 0, paddingLeft: 20 }}>
+        <li>Nainstaluj z App Store aplikaci Scriptable (zdarma).</li>
+        <li>
+          Klepni na <strong>Kopírovat skript</strong>. Ve Scriptable klepni na +, vlož text, nahoře skript přejmenuj na „Kubis Productive“ a dej Hotovo.
+        </li>
+        <li>Klepni na skript. Zeptá se na GitHub token (stejný jako v Nastavení), který se uloží jen do Klíčenky iPhonu.</li>
+        <li>
+          Na ploše podrž prst → Upravit → Přidat widget → Scriptable, vyber velikost. Pak podrž widget → Upravit widget → Script: Kubis Productive.
+        </li>
+      </ol>
+      <div class="radek" style={{ marginTop: 12, flexWrap: 'wrap', gap: 8 }}>
+        <button type="button" class="tl" disabled={!skript} onClick={kopiruj}>
+          <Copy size={18} /> {skript ? 'Kopírovat skript' : 'Načítám skript…'}
+        </button>
+        <a class="tl" href={WIDGET} target="_blank" rel="noopener">
+          <Download size={18} /> Otevřít skript
+        </a>
+      </div>
+      <p class="napoveda" style={{ marginBottom: 0 }}>
+        Data bere ze synchronizace a obnovuje se zhruba každých 15 minut (kdy přesně, rozhoduje iPhone). Bez internetu ukáže poslední stažený stav.
+        Klepnutí na widget otevře Kubis Productive.
+      </p>
+    </section>
   );
 }
 
@@ -137,6 +195,8 @@ export function Hlidac() {
         </p>
       </section>
 
+      <WidgetKarta />
+
       <section class="karta" aria-labelledby="h-mac">
         <div class="karta-hlava">
           <h2 id="h-mac">
@@ -144,7 +204,7 @@ export function Hlidac() {
           </h2>
         </div>
         <ul class="male" style={{ margin: 0, paddingLeft: 20 }}>
-          <li>Na Macu je Kubis Productive jedna aplikace: okno s touhle aplikací a hlídač v horní liště. Zavřením okna (i ⌘Q) se jen schová, hlídač běží dál. Úplně se vypne jen z menu v liště.</li>
+          <li>Na Macu je Kubis Productive jedna aplikace: okno s touhle aplikací a hlídač v horní liště. Zavřením okna se jen schová a hlídač běží dál. ⌘Q nebo Ukončit v Docku vypne aplikaci i hlídač.</li>
           <li>V liště jsou přesýpací hodiny s údajem „YT 12/30“ (minuty na YouTube z denního limitu) a „✓ 2/3“ (splněné každodenní aktivity).</li>
           <li>Měří čas v aplikacích a na webech v Safari, jen když u Macu opravdu jsi. U YouTube a Instagramu počítá i video bez pohybu myši.</li>
           <li>Po limitu zavře panel s YouTube nebo Instagramem a ukáže tuhle aplikaci, reelsky přesměruje rovnou na zprávy. Ve 22:30 vyskočí budíček na plánování a v naplánovaný čas připomene každodenní aktivity.</li>
