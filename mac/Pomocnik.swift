@@ -2,8 +2,9 @@
 // - měří čas v aplikacích a na webech v Safari (jen když u Macu opravdu jsi),
 // - po denním limitu tě vyhodí z YouTube a Instagramu, reelsky přesměruje na zprávy,
 // - ve 22:30 připomene večerní plánování,
+// - ukazuje dnešní každodenní aktivity a v naplánovaný čas připomene ty nesplněné,
 // - každých 10 minut pošle souhrn do datového repa Kubis Den (data/mac.json).
-// Sestavení: mac/sestav.sh
+// Sestavení: mac/sestav.sh (spolu s Aktivity.swift)
 
 import Cocoa
 import Security
@@ -28,6 +29,8 @@ struct Stav: Codable {
     // Rozpis aplikací za uplynulé dny (datum → název → sekundy), nejvýš 30 dní.
     // Volitelné, aby šel načíst i starší stav.json bez tohoto pole.
     var aplikaceHistorie: [String: [String: Double]]? = nil
+    // Každodenní aktivity, které už dnes dostaly připomínku (aby se neopakovala).
+    var pripomenuto: [String]? = nil
 }
 
 let DNI_HISTORIE = 30
@@ -129,6 +132,14 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var odlozenyBudicek: Date?
     var chybaOdeslani = ""
     var tiku = 0
+    // Každodenní aktivity z datového repa (jen pro čtení, obnovují se po 5 minutách).
+    var aktivity: [Aktivita] = []
+    var aktivityDatum = ""
+    var aktivityNacteno = Date.distantPast
+    var aktivityNacitam = false
+    var chybaAktivit = ""
+    var pripominam = false
+    var poNacteni: [() -> Void] = []
 
     let nast = UserDefaults.standard
     var limitYT: Int { nast.object(forKey: "limitYT") as? Int ?? 30 }
@@ -164,7 +175,9 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         RunLoop.main.add(t, forMode: .common)
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.posledniTik = Date()
+            self?.obnovAktivity()
         }
+        obnovAktivity()
     }
 
     func applicationWillTerminate(_ n: Notification) { ulozStav() }
@@ -193,6 +206,8 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let hranice = dnesniDatum(Date().addingTimeInterval(-Double(DNI_HISTORIE) * 86400))
         hist = hist.filter { $0.key >= hranice }
         stav = Stav(datum: dnes, historie: stav.historie, budicekDatum: stav.budicekDatum, aplikaceHistorie: hist)
+        aktivity = []
+        aktivityNacteno = .distantPast
         odesli(rucne: false)
     }
 
@@ -202,6 +217,8 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         posledniTik = ted
         novyDen()
         hlidejBudicek(ted)
+        if ted.timeIntervalSince(aktivityNacteno) > 300 || aktivityDatum != stav.datum { obnovAktivity() }
+        hlidejAktivity(ted)
 
         guard let app = NSWorkspace.shared.frontmostApplication else { return }
         let bundle = app.bundleIdentifier ?? ""
@@ -297,7 +314,10 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.activate(ignoringOtherApps: true)
             let a = NSAlert()
             a.messageText = "Je čas naplánovat zítřek"
-            a.informativeText = "Dnes: YouTube \(hezkyCas(stav.ytS)), Instagram \(hezkyCas(stav.igS)). Pár minut s Claudem a zítřek máš jasný."
+            var text = "Dnes: YouTube \(hezkyCas(stav.ytS)), Instagram \(hezkyCas(stav.igS))."
+            let zbyva = aktivityDatum == dnes ? aktivity.filter { !$0.hotovo }.map { $0.nazev } : []
+            if !zbyva.isEmpty { text += " Z každodenních aktivit ještě zbývá: \(zbyva.joined(separator: ", "))." }
+            a.informativeText = text + " Pár minut s Claudem a zítřek máš jasný."
             a.addButton(withTitle: "Otevřít plánování")
             a.addButton(withTitle: "Za 10 minut")
             if a.runModal() == .alertFirstButtonReturn {
@@ -306,6 +326,79 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 stav.budicekDatum = ""
                 odlozenyBudicek = Date().addingTimeInterval(600)
             }
+        }
+    }
+
+    // MARK: Každodenní aktivity
+
+    func obnovAktivity(_ potom: (() -> Void)? = nil) {
+        guard let token = Klicenka.nacti(), !token.isEmpty else {
+            aktivity = []
+            chybaAktivit = ""
+            potom?()
+            return
+        }
+        if let potom { poNacteni.append(potom) }
+        if aktivityNacitam { return }
+        aktivityNacitam = true
+        let datum = dnesniDatum()
+        nactiAktivity(repo: repo, token: token, datum: datum) { [weak self] vysledek in
+            guard let self else { return }
+            self.aktivityNacitam = false
+            self.aktivityNacteno = Date()
+            switch vysledek {
+            case .success(let a):
+                self.aktivity = a
+                self.aktivityDatum = datum
+                self.chybaAktivit = ""
+            case .failure(let e):
+                self.chybaAktivit = e.localizedDescription
+            }
+            self.obnovTitulek()
+            let cekajici = self.poNacteni
+            self.poNacteni = []
+            cekajici.forEach { $0() }
+        }
+    }
+
+    // V naplánovaný čas (nejpozději do hodiny) připomene nesplněnou aktivitu.
+    // Předtím načte čerstvá data, aby nepřipomínal něco, co jsi mezitím odškrtl na iPhonu.
+    func hlidejAktivity(_ ted: Date) {
+        guard !pripominam, aktivityDatum == stav.datum else { return }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: ted)
+        let nyni = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        let hotove = Set(stav.pripomenuto ?? [])
+        func naRade(_ a: Aktivita) -> Bool {
+            guard !a.hotovo, !a.cas.isEmpty, !hotove.contains(a.id) else { return false }
+            let casti = a.cas.split(separator: ":").compactMap { Int($0) }
+            guard casti.count == 2 else { return false }
+            let kdy = casti[0] * 60 + casti[1]
+            return nyni >= kdy && nyni < kdy + 60
+        }
+        guard aktivity.contains(where: naRade) else { return }
+        pripominam = true
+        obnovAktivity { [weak self] in
+            guard let self else { return }
+            guard let a = self.aktivity.first(where: naRade) else { self.pripominam = false; return }
+            self.stav.pripomenuto = (self.stav.pripomenuto ?? []) + [a.id]
+            self.ulozStav()
+            NSApp.activate(ignoringOtherApps: true)
+            let okno = NSAlert()
+            okno.messageText = "Čas na: \(a.nazev)"
+            okno.informativeText = "Naplánoval sis ji na \(a.cas)\(a.min > 0 ? ", \(a.min) min" : ""). Až ji dáš, odškrtni ji v Kubis Den."
+            okno.addButton(withTitle: "Otevřít Kubis Den")
+            okno.addButton(withTitle: "Za 15 minut")
+            okno.addButton(withTitle: "Dnes už ne")
+            let volba = okno.runModal()
+            if volba == .alertFirstButtonReturn {
+                self.otevriAplikaci(cesta: "#/dnes")
+            } else if volba == .alertSecondButtonReturn {
+                // Odložit: za 15 minut se připomene znovu (pokud bude pořád nesplněná).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 900) { [weak self] in
+                    self?.stav.pripomenuto?.removeAll { $0 == a.id }
+                }
+            }
+            self.pripominam = false
         }
     }
 
@@ -391,8 +484,15 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Lišta a menu
 
     func obnovTitulek() {
-        lista.button?.title = " YT \(minuty(stav.ytS))/\(limitYT)"
-        lista.button?.toolTip = "YouTube \(hezkyCas(stav.ytS)), Instagram \(hezkyCas(stav.igS))"
+        var titulek = " YT \(minuty(stav.ytS))/\(limitYT)"
+        var tip = "YouTube \(hezkyCas(stav.ytS)), Instagram \(hezkyCas(stav.igS))"
+        if aktivityDatum == stav.datum && !aktivity.isEmpty {
+            let hotove = aktivity.filter { $0.hotovo }.count
+            titulek += "  ✓ \(hotove)/\(aktivity.count)"
+            tip += ", každodenní aktivity \(hotove) z \(aktivity.count)"
+        }
+        lista.button?.title = titulek
+        lista.button?.toolTip = tip
     }
 
     func polozka(_ text: String, _ akce: Selector? = nil, klavesa: String = "") -> NSMenuItem {
@@ -410,6 +510,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if stav.reelsNe > 0 { m.addItem(polozka("Reelsky odmítnuty: \(stav.reelsNe)×")) }
         m.addItem(polozka("U Macu celkem: \(hezkyCas(stav.aplikace.values.reduce(0, +)))"))
         m.addItem(.separator())
+        pridejAktivity(m)
         m.addItem(polozka("Nejvíc času"))
         for (k, v) in stav.aplikace.sorted(by: { $0.value > $1.value }).prefix(6) {
             m.addItem(polozka("   \(k.replacingOccurrences(of: "web: ", with: "Safari · ")) – \(hezkyCas(v))"))
@@ -441,6 +542,35 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m.addItem(polozka("Ukončit pomocníka", #selector(ukoncit), klavesa: "q"))
     }
 
+    func pridejAktivity(_ m: NSMenu) {
+        if Date().timeIntervalSince(aktivityNacteno) > 60 { obnovAktivity() }
+        guard Klicenka.nacti() != nil else {
+            m.addItem(polozka("Každodenní aktivity"))
+            m.addItem(polozka("   Ukážou se po nastavení GitHub tokenu"))
+            m.addItem(.separator())
+            return
+        }
+        let dnesni = aktivityDatum == stav.datum ? aktivity : []
+        if dnesni.isEmpty && chybaAktivit.isEmpty && aktivityDatum == stav.datum { return }
+        let hotove = dnesni.filter { $0.hotovo }.count
+        m.addItem(polozka(dnesni.isEmpty ? "Každodenní aktivity" : "Každodenní aktivity: \(hotove) z \(dnesni.count)"))
+        if !chybaAktivit.isEmpty {
+            m.addItem(polozka("   Nejde načíst: \(chybaAktivit)"))
+        } else if aktivityDatum != stav.datum {
+            m.addItem(polozka("   Načítám…"))
+        }
+        for a in dnesni {
+            var text = a.nazev
+            if a.min > 0 { text += " – \(a.min) min" }
+            if !a.cas.isEmpty { text += " · \(a.cas)" }
+            let p = polozka(text, #selector(otevri))
+            p.state = a.hotovo ? .on : .off
+            p.toolTip = a.hotovo ? "Splněno" : "Odškrtneš ji v Kubis Den"
+            m.addItem(p)
+        }
+        m.addItem(.separator())
+    }
+
     func otevriAplikaci(cesta: String) {
         if let u = URL(string: ADRESA_APLIKACE + cesta) { NSWorkspace.shared.open(u) }
     }
@@ -469,6 +599,8 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if a.runModal() == .alertFirstButtonReturn {
             Klicenka.uloz(pole.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
             odesli(rucne: true)
+            aktivityNacteno = .distantPast
+            obnovAktivity()
         }
     }
 
@@ -481,8 +613,13 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-let app = NSApplication.shared
-let pomocnik = Pomocnik()
-app.delegate = pomocnik
-app.setActivationPolicy(.accessory)
-app.run()
+@main
+enum Spusteni {
+    static func main() {
+        let app = NSApplication.shared
+        let pomocnik = Pomocnik()
+        app.delegate = pomocnik
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}

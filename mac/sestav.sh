@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 APP="build/Kubis Pomocník.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-swiftc -O -swift-version 5 -target arm64-apple-macos14 Pomocnik.swift -o "$APP/Contents/MacOS/KubisPomocnik"
+swiftc -O -swift-version 5 -target arm64-apple-macos14 Aktivity.swift Pomocnik.swift -o "$APP/Contents/MacOS/KubisPomocnik"
 cp Info.plist "$APP/Contents/Info.plist"
 
 # Ikona z ikony webové aplikace
