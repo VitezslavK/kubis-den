@@ -1,4 +1,4 @@
-// Kubis Pomocník: malá aplikace v horní liště Macu.
+// Kubis Productive Pomocník: malá aplikace v horní liště Macu.
 // - měří čas v aplikacích a na webech v Safari (jen když u Macu opravdu jsi),
 // - po denním limitu tě vyhodí z YouTube a Instagramu, reelsky přesměruje na zprávy,
 // - ve 22:30 připomene večerní plánování,
@@ -164,7 +164,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         if let tl = lista.button {
-            tl.image = NSImage(systemSymbolName: "hourglass", accessibilityDescription: "Kubis Pomocník")
+            tl.image = NSImage(systemSymbolName: "hourglass", accessibilityDescription: "Kubis Productive Pomocník")
             tl.imagePosition = .imageLeading
         }
         menu.delegate = self

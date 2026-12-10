@@ -1,8 +1,8 @@
 #!/bin/bash
-# Sestaví „Kubis Pomocník.app“ do mac/build/ (podpis ad-hoc, bez placeného Apple účtu).
+# Sestaví „Kubis Productive Pomocník.app“ do mac/build/ (podpis ad-hoc, bez placeného Apple účtu).
 set -euo pipefail
 cd "$(dirname "$0")"
-APP="build/Kubis Pomocník.app"
+APP="build/Kubis Productive Pomocník.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 -target arm64-apple-macos14 Aktivity.swift Pomocnik.swift -o "$APP/Contents/MacOS/KubisPomocnik"

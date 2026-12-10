@@ -5,9 +5,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>cz.kubis.den.pomocnik</string>
 	<key>CFBundleName</key>
-	<string>Kubis Pomocník</string>
+	<string>Kubis Productive Pomocník</string>
 	<key>CFBundleDisplayName</key>
-	<string>Kubis Pomocník</string>
+	<string>Kubis Productive Pomocník</string>
 	<key>CFBundleExecutable</key>
 	<string>KubisPomocnik</string>
 	<key>CFBundleIconFile</key>
