@@ -4,8 +4,8 @@ import { hlidac, ZDROJE } from '../jadro/model.js';
 import { nastaveno } from '../jadro/sync.js';
 
 const ZKRATKY = [
-  { soubor: 'Kubis Hlidac.shortcut', nazev: 'Kubis Hlídač', popis: 'Měří YouTube a Instagram, po limitu tě z YouTube vyhodí, u Instagramu se zeptá na reelsky. Při přidání se zeptá na denní limity.' },
-  { soubor: 'Kubis Vecer.shortcut', nazev: 'Kubis Večer', popis: 'Ve 22:30 připomene plánování a pošle dnešní čas z telefonu do aplikace. Při přidání se zeptá na repo a GitHub token (stejný jako v Nastavení).' },
+  { soubor: 'Kubis Hlidac.shortcut', nazev: 'Kubis Hlídač', popis: 'Měří YouTube a Instagram, po limitu tě z YouTube vyhodí, u Instagramu se zeptá na reelsky. Když pustí, připomene každodenní aktivity, které máš dnes ještě nesplněné. Při přidání se zeptá na denní limity, repo a GitHub token (bez tokenu nepřipomíná).' },
+  { soubor: 'Kubis Vecer.shortcut', nazev: 'Kubis Večer', popis: 'Ve 22:30 připomene plánování, pošle dnešní čas z telefonu do aplikace a vyjmenuje každodenní aktivity, které dnes ještě zbývají. Při přidání se zeptá na repo a GitHub token (stejný jako v Nastavení).' },
 ];
 
 const AUTOMATIZACE = [
@@ -130,6 +130,10 @@ export function Hlidac() {
         <p class="male" style={{ margin: 0 }}>
           Automatizace → + → Denní doba → 22:30, Denně, <strong>Spustit okamžitě</strong> → akce Spustit zkratku → Kubis Večer. Večer pak přijde
           upozornění a čas z telefonu se objeví v aplikaci. Kubis Večer můžeš spustit i ručně, když chceš data poslat dřív.
+        </p>
+        <p class="napoveda" style={{ marginBottom: 0 }}>
+          Každodenní aktivity si zkratky berou ze synchronizace, takže vidí, co jsi odškrtl na kterémkoli zařízení (jakmile se to synchronizuje). Kdo
+          má zkratky z dřívějška, musí je stáhnout a přidat znovu.
         </p>
       </section>
 
