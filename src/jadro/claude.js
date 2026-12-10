@@ -4,7 +4,7 @@
 // Knihovna Anthropic a zod se načítají až při prvním volání Clauda,
 // aby se aplikace otevírala rychle (a offline je to stejně k ničemu).
 import { ziskej } from './uloziste.js';
-import { KATEGORIE, KAT, socialniDne, nactiDen, minutyPodleKategorii, bodyDne, celkemBodu, serie, VYCHOZI_AKADEMIE, VYCHOZI_VLAK } from './model.js';
+import { KATEGORIE, KAT, socialniDne, navykyDne, serieNavyku, nactiDen, minutyPodleKategorii, bodyDne, celkemBodu, serie, VYCHOZI_AKADEMIE, VYCHOZI_VLAK } from './model.js';
 import { dlouhyDen, posun, poslednichDni, cas, minuty } from './datum.js';
 
 export const VYCHOZI_MODEL = 'claude-opus-5-5';
@@ -44,6 +44,12 @@ export function kontext(cilovyDen) {
   radky.push('\nDNEŠNÍ PLÁN:');
   if (!d.plan.length) radky.push('- (žádný plán nebyl)');
   for (const p of d.plan) radky.push(`- [${p.hotovo ? 'x' : ' '}] ${p.cas ? p.cas + ' ' : ''}${p.text} (${KAT[p.kat]?.nazev || p.kat})`);
+
+  const navyky = navykyDne(dnesek);
+  if (navyky.length) {
+    radky.push('\nKAŽDODENNÍ AKTIVITY (objevují se samy každý den, do plánu je nepřidávej, jen pro ně najdi čas):');
+    for (const n of navyky) radky.push(`- [${d.navyky?.[n.id] ? 'x' : ' '}] ${n.nazev}${n.min ? ` (${minuty(n.min)})` : ''}, v řadě ${serieNavyku(n.id, dnesek)} dní`);
+  }
 
   radky.push('\nDNEŠNÍ ČAS PODLE KATEGORIÍ:');
   const m = minutyPodleKategorii(d);

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb, Laptop, Smartphone } from 'lucide-preact';
+import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb, Laptop, Smartphone, Repeat } from 'lucide-preact';
 import { useKlic, useKlice } from '../jadro/uloziste.js';
 import { klicDne } from '../jadro/model.js';
 import { minuty, hezkyDen, nazevDne, dnes } from '../jadro/datum.js';
@@ -336,6 +336,32 @@ function Kategorie({ s }) {
   );
 }
 
+function Navyky({ s }) {
+  if (!s.navyky.length) return null;
+  return (
+    <section class="karta" aria-labelledby="navyky-stat-nadpis">
+      <div class="karta-hlava">
+        <h2 id="navyky-stat-nadpis">
+          <Repeat size={20} aria-hidden="true" /> Každodenní aktivity
+        </h2>
+      </div>
+      <ul class="pruhy">
+        {s.navyky.map((n) => (
+          <li>
+            <span class="pruhy-nazev">{n.nazev}</span>
+            <span class="pruhy-pruh" aria-hidden="true">
+              <span style={{ width: `${(n.splneno / n.dni) * 100}%`, background: 'var(--akcent)' }} />
+            </span>
+            <span class="pruhy-hodnota cisla">
+              {n.splneno}/{n.dni} <span class="tlumene">· {Math.round((n.splneno / n.dni) * 100)} %</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function NaMacu({ s }) {
   const { celkem, dni, aplikace } = s.mac;
   if (!aplikace.length) return null;
@@ -478,7 +504,7 @@ function Rozbor({ s, p, delka }) {
 export function Statistiky() {
   const [delka, setDelka] = useState(7);
   const { ted, predtim } = obdobi(delka);
-  useKlice([...ted.map(klicDne), ...predtim.map(klicDne), 'hlidac:telefon', 'hlidac:mac', 'projekty']);
+  useKlice([...ted.map(klicDne), ...predtim.map(klicDne), 'hlidac:telefon', 'hlidac:mac', 'projekty', 'navyky']);
   const s = souhrn(ted);
   const p = souhrn(predtim);
   return (
@@ -499,6 +525,7 @@ export function Statistiky() {
       <Dlazdice s={s} p={p} />
       <GrafDnu rada={s.rada} delka={delka} />
       <GrafTydnu />
+      <Navyky s={s} />
       <Postrehy s={s} />
       <Kategorie s={s} />
       <NaMacu s={s} />

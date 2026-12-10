@@ -22,6 +22,7 @@ export function prazdnyDen(datum) {
   return {
     datum,
     plan: [], // { id, text, kat, cas: 'HH:MM' | '', min, hotovo, projektId? }
+    navyky: {}, // { [id každodenní aktivity]: true } = splněno
     planHotovVecer: false, // plán vznikl při večerním plánování
     zaznamy: [], // { id, kat, od, do, popis, vlak?, projektId? }
     jidlo: [], // { id, cas, co }
@@ -110,6 +111,23 @@ export function socialniDne(datum) {
   };
 }
 
+// Každodenní aktivity: nadefinují se jednou (klíč „navyky“) a každý den se odškrtávají
+// v den.navyky. „od“ a „do“ (datum ukončení) drží historii, i když aktivitu přestaneš plnit.
+export function navykyDne(datum) {
+  return (ziskej('navyky', []) || []).filter((n) => (n.od || '') <= datum && (!n.do || datum < n.do));
+}
+
+export function serieNavyku(navykId, konec = dnes()) {
+  let n = 0;
+  let d = konec;
+  if (!nactiDen(d).navyky?.[navykId]) d = posun(d, -1);
+  while (nactiDen(d).navyky?.[navykId]) {
+    n++;
+    d = posun(d, -1);
+  }
+  return n;
+}
+
 // Body se počítají z dat, neukládají se, takže jsou na všech zařízeních stejné.
 export function bodyDne(den) {
   let b = 0;
@@ -129,6 +147,16 @@ export function bodyDne(den) {
   if (plan.length >= 3 && hotovo === plan.length) {
     rozpis.push({ co: 'Celý plán splněn', b: 20 });
     b += 20;
+  }
+  const navyky = den.datum ? navykyDne(den.datum) : [];
+  const splnene = navyky.filter((n) => den.navyky?.[n.id]).length;
+  if (splnene) {
+    rozpis.push({ co: `Každodenní aktivity (${splnene}×)`, b: splnene * 5 });
+    b += splnene * 5;
+  }
+  if (navyky.length >= 2 && splnene === navyky.length) {
+    rozpis.push({ co: 'Všechny každodenní aktivity', b: 10 });
+    b += 10;
   }
   if ((den.denik || '').trim().length >= 40) {
     rozpis.push({ co: 'Deník', b: 5 });

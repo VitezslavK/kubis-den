@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Square, Play, Plus, Moon, Utensils, Notebook
 import { useKlic, id } from '../jadro/uloziste.js';
 import { upravDen, bodyDne, KAT, minutyPodleKategorii, nactiDen } from '../jadro/model.js';
 import { dnes, zitra, posun, hezkyDen, dlouhyDen, cas, minuty, stopky, naHodiny } from '../jadro/datum.js';
+import { KazdodenniAktivity } from './Aktivity.jsx';
 import { useDen, PlanSeznam, ZaznamPanel, spustCasovac, zastavCasovac, seznamZaznamu } from './spolecne.jsx';
 import { Tecka, VyberKategorie, Smazat, Prazdne } from '../komponenty.jsx';
 import { celkemBodu, serie, socialniDne } from '../jadro/model.js';
@@ -320,6 +321,8 @@ export function Dnes() {
       )}
 
       {jeDnes && <Casovac />}
+
+      <KazdodenniAktivity datum={datum} jeDnes={jeDnes} />
 
       <section class="karta" aria-labelledby="plan-nadpis">
         <div class="karta-hlava">

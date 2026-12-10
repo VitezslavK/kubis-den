@@ -380,9 +380,10 @@ export function Prehled() {
           </summary>
           <ul class="male tlumene">
             <li>Každých 10 minut produktivní práce: 1 bod (Akademie 1,5, gym 1,2).</li>
-            <li>10 minut flákání nebo YouTube a Instagramu (z iPhonu): −1 bod.</li>
+            <li>10 minut flákání nebo YouTube a Instagramu (z iPhonu a Macu): −1 bod.</li>
             <li>Každé odmítnutí reelsek: +2 body.</li>
             <li>Splněný úkol z plánu: 5 bodů, celý plán (aspoň 3 úkoly): +20.</li>
+            <li>Splněná každodenní aktivita: 5 bodů, všechny najednou (aspoň 2): +10.</li>
             <li>Deník: 5 bodů, trénink: 15 bodů, večerní plán na další den: 10 bodů.</li>
           </ul>
         </details>
