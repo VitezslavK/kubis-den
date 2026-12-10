@@ -47,7 +47,8 @@ export function upravDen(datum, fn) {
 }
 
 export function delkaMin(z) {
-  return Math.max(0, (z.do - z.od) / 60000);
+  const m = (z.do - z.od) / 60000;
+  return Number.isFinite(m) ? Math.max(0, m) : 0;
 }
 
 export function minutyPodleKategorii(den) {
@@ -142,11 +143,11 @@ export function bodyDne(den) {
   const plan = den.plan || [];
   const hotovo = plan.filter((p) => p.hotovo).length;
   if (hotovo) {
-    rozpis.push({ co: `Splněno z plánu (${hotovo}×)`, b: hotovo * 5 });
+    rozpis.push({ co: `Splněné aktivity na den (${hotovo}×)`, b: hotovo * 5 });
     b += hotovo * 5;
   }
   if (plan.length >= 3 && hotovo === plan.length) {
-    rozpis.push({ co: 'Celý plán splněn', b: 20 });
+    rozpis.push({ co: 'Všechny aktivity na den splněny', b: 20 });
     b += 20;
   }
   const navyky = den.datum ? navykyDne(den.datum) : [];
@@ -213,7 +214,10 @@ function dnyHlidacu() {
 
 export function celkemBodu() {
   let s = 0;
-  for (const d of new Set([...vsechnyDny(), ...dnyHlidacu()])) {
+  const dny = vsechnyDny();
+  // I den bez vlastního záznamu dostane bonus, když se z něj plánoval zítřek.
+  const naplanovano = dny.filter((d) => nactiDen(d).planHotovVecer).map((d) => posun(d, -1));
+  for (const d of new Set([...dny, ...dnyHlidacu(), ...naplanovano])) {
     if (d > dnes()) continue;
     s += bodyDne(nactiDen(d)).b + bonusPlanovani(d);
   }
@@ -222,9 +226,11 @@ export function celkemBodu() {
 }
 
 export function serie() {
-  // Kolik dní v řadě (končící dneškem nebo včerejškem) mělo večerní plán.
+  // Kolik dní v řadě mělo večerní plán. Počítá se od zítřka (dnešní večerní plán
+  // sérii prodlouží hned), jinak od dneška nebo včerejška.
   let n = 0;
-  let d = dnes();
+  let d = posun(dnes(), 1);
+  if (!nactiDen(d).planHotovVecer) d = dnes();
   if (!nactiDen(d).planHotovVecer) d = posun(d, -1);
   while (nactiDen(d).planHotovVecer) {
     n++;

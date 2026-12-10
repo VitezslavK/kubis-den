@@ -220,23 +220,25 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .youtube, .instagram: socialni = true
         default: socialni = false
         }
+        if obrazovkaZamcena() { return }
         let idle = necinnost()
-        if idle > (socialni ? 1800 : 120) { return }
+        // Video se dívá bez pohybu myši, ale zapomenutá pauza se nemá počítat celou půlhodinu.
+        if idle > (socialni ? 900 : 120) { return }
 
         switch web {
         case .youtube:
             nazev = "web: youtube.com"
             stav.ytS += dt
-            if minuty(stav.ytS) >= limitYT { vyhod("YouTube na dnes stačilo", "Dnes máš za sebou \(hezkyCas(stav.ytS)) z limitu \(limitYT) min.") }
+            if minuty(stav.ytS) >= limitYT { vyhod(app, "YouTube na dnes stačilo", "Dnes máš za sebou \(hezkyCas(stav.ytS)) z limitu \(limitYT) min.") }
         case .instagram(let reels):
             nazev = "web: instagram.com"
-            if reels {
+            if reels && bundle == "com.apple.Safari" {
                 stav.reelsNe += 1
                 safari.presmeruj(na: "https://www.instagram.com/direct/inbox/")
                 upozorni("Reelsky ne", "Přesměroval jsem tě na zprávy. Za odolání máš 2 body.")
             } else {
                 stav.igS += dt
-                if minuty(stav.igS) >= limitIG { vyhod("Instagram na dnes stačilo", "Dnes máš za sebou \(hezkyCas(stav.igS)) z limitu \(limitIG) min.") }
+                if minuty(stav.igS) >= limitIG { vyhod(app, "Instagram na dnes stačilo", "Dnes máš za sebou \(hezkyCas(stav.igS)) z limitu \(limitIG) min.") }
             }
         case .jiny(let host):
             nazev = "web: \(host)"
@@ -252,8 +254,18 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         obnovTitulek()
     }
 
-    func vyhod(_ titulek: String, _ text: String) {
-        safari.presmeruj(na: ADRESA_APLIKACE + "#/dnes")
+    func obrazovkaZamcena() -> Bool {
+        guard let d = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+        return (d["CGSSessionScreenIsLocked"] as? Bool) == true
+    }
+
+    func vyhod(_ app: NSRunningApplication, _ titulek: String, _ text: String) {
+        if app.bundleIdentifier == "com.apple.Safari" {
+            safari.presmeruj(na: ADRESA_APLIKACE + "#/dnes")
+        } else {
+            // Webová aplikace v Docku: Safari ovládat nejde, tak ji aspoň schovat.
+            app.hide()
+        }
         guard Date().timeIntervalSince(posledniVyhozeni) > 60 else { return }
         posledniVyhozeni = Date()
         upozorni(titulek, text + " Vrať se k plánu v Kubis Den.")

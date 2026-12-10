@@ -176,6 +176,12 @@ async function planSchema(nazvyNavyku) {
   return betaZodOutputFormat(z.object(tvar));
 }
 
+// "8:00" → "08:00"; nesmysl (např. "9:75") → "".
+function normalizujCas(cas) {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec((cas || '').trim());
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+}
+
 export async function vytvorPlan(historie, cilovyDen) {
   try {
     const navyky = navykyDne(cilovyDen);
@@ -204,10 +210,10 @@ export async function vytvorPlan(historie, cilovyDen) {
     if (!odpoved.parsed_output) throw new Error('Plán se nepodařilo přečíst. Zkus to znovu.');
     const vystup = odpoved.parsed_output;
     const kazdodenni = (vystup.kazdodenni || [])
-      .map((k) => ({ ...k, id: navyky.find((n) => n.nazev === k.nazev)?.id }))
-      .filter((k) => k.id && /^\d{1,2}:\d{2}$/.test(k.cas))
-      .map((k) => ({ ...k, cas: k.cas.padStart(5, '0') }));
-    return { polozky: vystup.polozky, kazdodenni };
+      .map((k) => ({ ...k, id: navyky.find((n) => n.nazev === k.nazev)?.id, cas: normalizujCas(k.cas) }))
+      .filter((k) => k.id && k.cas);
+    const polozky = vystup.polozky.map((p) => ({ ...p, cas: normalizujCas(p.cas) }));
+    return { polozky, kazdodenni };
   } catch (e) {
     throw new Error(chybaText(e));
   }

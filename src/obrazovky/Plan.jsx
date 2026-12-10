@@ -8,6 +8,12 @@ import { PlanSeznam, useDen } from './spolecne.jsx';
 import { KazdodenniAktivity } from './Aktivity.jsx';
 import { Panel, Tecka, oznam } from '../komponenty.jsx';
 
+// Večerní plán (body a série) se počítá jen pro následující den, ne pro plán na dnes ráno
+// ani pro dny dopředu. Po půlnoci do 5:00 je „následující den“ už dnešek.
+function jeVecerniPlan(cil) {
+  return cil === (new Date().getHours() < 5 ? dnes() : zitra());
+}
+
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -75,14 +81,14 @@ function Rozhovor({ cilovyDen }) {
     upravDen(cilovyDen, (d) => {
       const nove = navrh.polozky.map((p) => ({ id: id(), text: p.text, cas: p.cas, kat: KAT[p.kat] ? p.kat : 'jine', min: Math.round(p.min) || 30, hotovo: false }));
       d.plan = nahradit ? nove : [...d.plan, ...nove];
-      d.planHotovVecer = true;
+      if (jeVecerniPlan(cilovyDen)) d.planHotovVecer = true;
       if (navrh.kazdodenni.length) {
         d.navykyCas = { ...(d.navykyCas || {}) };
         for (const k of navrh.kazdodenni) if (k.id && k.cas) d.navykyCas[k.id] = k.cas;
       }
     });
     setNavrh(null);
-    oznam('Plán uložen. Dobrou noc!');
+    oznam(jeVecerniPlan(cilovyDen) ? 'Plán uložen. Dobrou noc!' : 'Plán uložen.');
   };
 
   if (!maKlic()) {
@@ -205,7 +211,9 @@ function Rozhovor({ cilovyDen }) {
 }
 
 export function Plan({ parametry }) {
-  const vychozi = new Date().getHours() >= 15 || parametry?.get('vecer') ? zitra() : dnes();
+  const hodina = new Date().getHours();
+  // Po půlnoci (do 5:00) se ještě plánuje „zítřek“, který už je dnešek.
+  const vychozi = hodina < 5 ? dnes() : hodina >= 15 || parametry?.get('vecer') ? zitra() : dnes();
   const [cil, setCil] = useState(vychozi);
   const d = useDen(cil);
   return (
@@ -242,7 +250,8 @@ export function Plan({ parametry }) {
           {d.planHotovVecer ? (
             <span class="stitek zeleny">hotovo</span>
           ) : (
-            d.plan.length > 0 && (
+            d.plan.length > 0 &&
+            jeVecerniPlan(cil) && (
               <button type="button" class="tl" onClick={() => (upravDen(cil, (x) => void (x.planHotovVecer = true)), oznam('Plán potvrzen.'))}>
                 Potvrdit plán
               </button>
@@ -250,7 +259,7 @@ export function Plan({ parametry }) {
           )}
         </div>
         <PlanSeznam datum={cil} />
-        <p class="napoveda">Potvrzený plán ti přinese 10 bodů a prodlouží sérii.</p>
+        {jeVecerniPlan(cil) && <p class="napoveda">Potvrzený plán ti přinese 10 bodů a prodlouží sérii.</p>}
       </section>
     </>
   );

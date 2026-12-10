@@ -11,6 +11,17 @@ const pamet = new Map();
 const posluchaci = new Map();
 const posluchaciZmen = new Set();
 
+// Víc otevřených oken aplikace (třeba Safari a plánování v druhé záložce): každé má
+// vlastní paměť, proto si změny posílají, aby starší okno nepřepsalo novější data.
+const kanal = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('kubis-den') : null;
+if (kanal)
+  kanal.onmessage = ({ data }) => {
+    const mam = pamet.get(data?.klic);
+    if (!data?.z || (mam && mam._t >= data.z._t)) return;
+    pamet.set(data.klic, data.z);
+    oznam(data.klic);
+  };
+
 export async function nacti() {
   const vse = await entries(db);
   for (const [k, z] of vse) pamet.set(k, z);
@@ -38,6 +49,7 @@ export function uloz(klic, hodnota) {
   pamet.set(klic, z);
   idbSet(klic, z, db);
   oznam(klic);
+  kanal?.postMessage({ klic, z });
   if (!klic.startsWith('mistni:')) for (const fn of posluchaciZmen) fn(klic);
 }
 
@@ -46,6 +58,7 @@ export function prevezmi(klic, z) {
   pamet.set(klic, z);
   idbSet(klic, z, db);
   oznam(klic);
+  kanal?.postMessage({ klic, z });
 }
 
 export function priZmene(fn) {

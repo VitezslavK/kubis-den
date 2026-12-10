@@ -81,6 +81,7 @@ export function souhrn(dny) {
   const navykyMapa = {};
   for (const x of rada)
     for (const n of x.navyky) {
+      if (x.d === dnes() && !n.splneno) continue; // dnešek ještě běží, nesplněná se zatím nepočítá
       const z = (navykyMapa[n.id] ||= {
         id: n.id,
         nazev: definice[n.id]?.nazev || 'Smazaná aktivita',
@@ -100,7 +101,7 @@ export function souhrn(dny) {
         z.nejdelsiSerie = Math.max(z.nejdelsiSerie, z._rada);
       } else {
         z._rada = 0;
-        if (x.d !== dnes()) z.vynechane.push(x.d);
+        z.vynechane.push(x.d);
       }
       if (n.cas) {
         z.sCasem++;

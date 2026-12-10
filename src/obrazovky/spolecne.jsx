@@ -29,7 +29,8 @@ export function rozeberRadek(radek) {
 }
 
 export function seradPlan(plan) {
-  return [...plan].sort((a, b) => (a.cas || '99') .localeCompare(b.cas || '99'));
+  const klic = (p) => (p.cas ? p.cas.padStart(5, '0') : '99:99'); // bez času na konec
+  return [...plan].sort((a, b) => klic(a).localeCompare(klic(b)));
 }
 
 export function useDen(datum) {
@@ -37,26 +38,57 @@ export function useDen(datum) {
   return nactiDen(datum);
 }
 
+// Měření delší než tohle je nejspíš zapomenuté: aplikace se zeptá, kdy skončilo.
+export const DLOUHE_MERENI = 3 * 60 * 60 * 1000;
+
 export function spustCasovac({ kat, popis = '', vlak = false, projektId = null }) {
   const bezi = ziskej('bezi', null);
-  if (bezi) zastavCasovac(true);
+  if (bezi) {
+    const delka = Date.now() - bezi.od;
+    if (delka > DLOUHE_MERENI && !confirm(`Předchozí měření (${KAT[bezi.kat]?.nazev}) běží už ${minuty(delka / 60000)}. Zapsat ho celé?\n\nZrušit = nezapisovat ho.`)) zahoditCasovac();
+    else zastavCasovac(true);
+  }
   uloz('bezi', { kat, popis, vlak, projektId, od: Date.now() });
   oznam(`Měřím: ${KAT[kat]?.nazev}${popis ? ' – ' + popis : ''}`);
 }
 
-export function zastavCasovac(tichy = false) {
+export function zahoditCasovac() {
+  uloz('bezi', null);
+}
+
+// konec = kdy měření skončilo (výchozí teď). Měření přes půlnoc se rozdělí do obou dní.
+export function zastavCasovac(tichy = false, konec = Date.now()) {
   const b = ziskej('bezi', null);
   if (!b) return;
+  konec = Math.min(konec, Date.now());
   uloz('bezi', null);
-  const konec = Date.now();
   if (konec - b.od < 60 * 1000) {
     if (!tichy) oznam('Kratší než minuta, nezapisuji.');
     return;
   }
-  upravDen(den(new Date(b.od)), (d) => {
-    d.zaznamy = [...d.zaznamy, { id: id(), kat: b.kat, popis: b.popis, od: b.od, do: konec, vlak: b.vlak, projektId: b.projektId }];
-  });
+  let od = b.od;
+  while (od < konec) {
+    const pulnoc = new Date(od);
+    pulnoc.setHours(24, 0, 0, 0);
+    const doCasu = Math.min(konec, pulnoc.getTime());
+    if (doCasu - od >= 60 * 1000) {
+      const usek = { id: id(), kat: b.kat, popis: b.popis, od, do: doCasu, vlak: b.vlak, projektId: b.projektId };
+      upravDen(den(new Date(od)), (d) => {
+        d.zaznamy = [...d.zaznamy, usek];
+      });
+    }
+    od = doCasu;
+  }
   if (!tichy) oznam(`Zapsáno: ${minuty((konec - b.od) / 60000)}`);
+}
+
+// "HH:MM" → poslední takový okamžik, který už nastal (dnes, nebo včera).
+export function casKonce(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const t = new Date();
+  t.setHours(h, m, 0, 0);
+  if (t.getTime() > Date.now()) t.setDate(t.getDate() - 1);
+  return t.getTime();
 }
 
 export function PlanSeznam({ datum, sCasovacem }) {
@@ -192,7 +224,9 @@ export function ZaznamPanel({ datum, zaznam, zavrit }) {
   let doMs = zHodin(datum, doo);
   if (doMs <= odMs) doMs += 24 * 3600 * 1000; // přes půlnoc
   const delka = (doMs - odMs) / 60000;
+  const casyOk = Number.isFinite(odMs) && Number.isFinite(doMs);
   const ulozit = () => {
+    if (!casyOk) return;
     const hotovy = { ...z, od: odMs, do: doMs };
     upravDen(datum, (x) => {
       x.zaznamy = novy ? [...x.zaznamy, hotovy] : x.zaznamy.map((q) => (q.id === z.id ? hotovy : q));
@@ -227,7 +261,7 @@ export function ZaznamPanel({ datum, zaznam, zavrit }) {
             <input class="vstup" type="time" value={doo} onInput={(e) => setDo(e.target.value)} />
           </label>
         </div>
-        <span class="napoveda cisla">Délka: {minuty(delka)}</span>
+        <span class="napoveda cisla">{casyOk ? `Délka: ${minuty(delka)}` : "Vyplň začátek i konec."}</span>
         {projekty.length > 0 && (
           <label class="pole">
             <span>Projekt</span>
@@ -249,7 +283,7 @@ export function ZaznamPanel({ datum, zaznam, zavrit }) {
               Smazat
             </button>
           )}
-          <button type="button" class="tl hlavni" onClick={ulozit}>
+          <button type="button" class="tl hlavni" onClick={ulozit} disabled={!casyOk}>
             Uložit
           </button>
         </div>

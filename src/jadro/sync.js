@@ -91,6 +91,8 @@ async function nahraj(nazev, sha) {
 }
 
 let bezi = null;
+// Soubory změněné během běžící synchronizace: ta pracuje s kopií seznamu, tak ať se neztratí.
+const zmenenoBehem = new Set();
 
 export function synchronizuj() {
   if (!bezi) bezi = provedSync().finally(() => (bezi = null));
@@ -100,6 +102,7 @@ export function synchronizuj() {
 async function provedSync() {
   if (!nastaveno() || !navigator.onLine) return { ok: false, duvod: 'offline' };
   const s = stav();
+  zmenenoBehem.clear();
   const spinave = new Set(s.spinave);
   const shaMapa = { ...s.sha };
   try {
@@ -115,9 +118,19 @@ async function provedSync() {
       let nahrat = spinave.has(nazev);
       if (vzdSha && vzdSha !== shaMapa[nazev]) {
         const r = await gh(cesta(nazev), { headers: { Accept: 'application/vnd.github.raw+json' } });
-        const data = r.status === 404 ? {} : await r.json();
+        let data;
+        try {
+          data = r.status === 404 ? {} : await r.json();
+        } catch {
+          // Poškozený soubor (třeba ze Zkratek) nesmí zastavit synchronizaci ostatních.
+          // Bere se jako prázdný: má-li ho toto zařízení, nahraje ho znovu celý.
+          console.warn('Kubis Den: soubor se nedá přečíst', nazev);
+          data = {};
+        }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
         const vKlice = new Set(Object.keys(data));
         for (const [k, z] of Object.entries(data)) {
+          if (!z || typeof z !== 'object' || typeof z._t !== 'number') continue;
           const mam = zaznam(k);
           if (JEN_CIST(k)) {
             prevezmi(k, z);
@@ -129,7 +142,10 @@ async function provedSync() {
         }
         if (klicePro(nazev).some((k) => !vKlice.has(k))) nahrat = true;
       }
-      if (nahrat) {
+      if (nahrat && klicePro(nazev).length === 0 && vzdSha) {
+        // Nic k nahrání (třeba hlidac.json, který píše jen iPhone): soubor nepřepisovat prázdným.
+        shaMapa[nazev] = vzdSha;
+      } else if (nahrat) {
         try {
           shaMapa[nazev] = await nahraj(nazev, vzdSha);
         } catch (e) {
@@ -143,11 +159,13 @@ async function provedSync() {
       } else if (vzdSha) shaMapa[nazev] = vzdSha;
       spinave.delete(nazev);
     }
-    nastavStav({ sha: shaMapa, spinave: [...spinave], posledni: Date.now(), chyba: '' });
+    nastavStav({ sha: shaMapa, spinave: [...new Set([...spinave, ...zmenenoBehem])], posledni: Date.now(), chyba: '' });
     return { ok: true, prevzato };
   } catch (e) {
-    nastavStav({ sha: shaMapa, spinave: [...spinave], chyba: e.message || String(e) });
+    nastavStav({ sha: shaMapa, spinave: [...new Set([...spinave, ...zmenenoBehem])], chyba: e.message || String(e) });
     return { ok: false, duvod: e.message };
+  } finally {
+    if (zmenenoBehem.size) setTimeout(synchronizuj, 3000);
   }
 }
 
@@ -155,8 +173,10 @@ let casovac = null;
 
 export function spustSync() {
   priZmene((klic) => {
+    if (JEN_CIST(klic)) return; // data hlídačů se jen čtou, nenahrávají
     const s = stav();
     const nazev = soubor(klic);
+    if (bezi) zmenenoBehem.add(nazev);
     if (!s.spinave.includes(nazev)) nastavStav({ spinave: [...s.spinave, nazev] });
     clearTimeout(casovac);
     casovac = setTimeout(synchronizuj, 8000);

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight, Square, Play, Plus, Moon, Utensils, NotebookPen, Clock, ListChecks, Train, Flame, Dumbbell, Smartphone } from 'lucide-preact';
-import { useKlic, id } from '../jadro/uloziste.js';
+import { useKlic, useKlice, id } from '../jadro/uloziste.js';
 import { upravDen, bodyDne, KAT, minutyPodleKategorii, nactiDen } from '../jadro/model.js';
 import { dnes, zitra, posun, hezkyDen, dlouhyDen, cas, minuty, stopky, naHodiny } from '../jadro/datum.js';
 import { KazdodenniAktivity } from './Aktivity.jsx';
-import { useDen, PlanSeznam, ZaznamPanel, spustCasovac, zastavCasovac, seznamZaznamu } from './spolecne.jsx';
+import { useDen, PlanSeznam, ZaznamPanel, spustCasovac, zastavCasovac, zahoditCasovac, casKonce, DLOUHE_MERENI, seznamZaznamu } from './spolecne.jsx';
 import { Tecka, VyberKategorie, Smazat, Prazdne } from '../komponenty.jsx';
 import { celkemBodu, serie, socialniDne } from '../jadro/model.js';
 
@@ -24,6 +24,8 @@ function Casovac() {
   const [kat, setKat] = useState('prace');
   const [popis, setPopis] = useState('');
   const [vlak, setVlak] = useState(false);
+  const [konec, setKonec] = useState('');
+  const [chybaKonce, setChybaKonce] = useState('');
   useEffect(() => {
     if (!bezi) return;
     const t = setInterval(() => tik((n) => n + 1), 1000);
@@ -49,6 +51,40 @@ function Casovac() {
             <Square size={18} fill="currentColor" /> Hotovo
           </button>
         </div>
+        {Date.now() - bezi.od > DLOUHE_MERENI && (
+          <div class="sloupec" style={{ marginTop: 12, gap: 8 }}>
+            <p role="status" style={{ margin: 0 }}>
+              Měříš už {minuty((Date.now() - bezi.od) / 60000)}. Nezapomněl jsi ho vypnout?
+            </p>
+            <div class="radek" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <label class="pole" style={{ width: 130 }}>
+                <span class="male">Skončil jsem v</span>
+                <input class="vstup cisla" type="time" aria-label="Skončil jsem v" value={konec} onInput={(e) => (setKonec(e.target.value), setChybaKonce(''))} />
+              </label>
+              <button
+                type="button"
+                class="tl"
+                disabled={!konec}
+                onClick={() => {
+                  const t = casKonce(konec);
+                  if (t <= bezi.od) return setChybaKonce(`Měření začalo v ${cas(bezi.od)}, konec musí být později.`);
+                  zastavCasovac(false, t);
+                  setKonec('');
+                }}
+              >
+                Zapsat do tohoto času
+              </button>
+              <button type="button" class="tl nebezpecne" onClick={() => confirm('Zahodit celé měření a nic nezapsat?') && zahoditCasovac()}>
+                Nezapisovat
+              </button>
+            </div>
+            {chybaKonce && (
+              <p role="alert" class="chyba" style={{ margin: 0 }}>
+                {chybaKonce}
+              </p>
+            )}
+          </div>
+        )}
       </section>
     );
   }
@@ -261,6 +297,7 @@ export function Dnes() {
   const [datum, setDatum] = useState(dnes());
   const d = useDen(datum);
   useKlic('odmeny', null);
+  useKlice(['navyky', 'hlidac:telefon', 'hlidac:mac']); // body závisí i na nich
   const body = bodyDne(d);
   const zitrek = useDen(zitra());
   const vecer = new Date().getHours() >= 21 && datum === dnes() && !zitrek.planHotovVecer;

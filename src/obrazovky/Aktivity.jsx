@@ -2,8 +2,8 @@
 import { useState } from 'preact/hooks';
 import { Repeat, Flame, Play, Pencil } from 'lucide-preact';
 import { useKlic, id } from '../jadro/uloziste.js';
-import { navykyDne, serieNavyku, upravDen, KAT } from '../jadro/model.js';
-import { dnes, minuty } from '../jadro/datum.js';
+import { navykyDne, serieNavyku, upravDen, nactiDen, KAT } from '../jadro/model.js';
+import { dnes, posun, minuty } from '../jadro/datum.js';
 import { Zaskrtavatko, Tecka, Panel, RychlePridani, VyberKategorie, oznam } from '../komponenty.jsx';
 import { useDen, odhadKategorie, spustCasovac } from './spolecne.jsx';
 
@@ -11,12 +11,13 @@ const dniText = (n) => (n === 1 ? '1 den' : n < 5 ? `${n} dny` : `${n} dní`);
 
 function SpravaAktivit({ zavrit }) {
   const [navyky, setNavyky] = useKlic('navyky', []);
-  const aktivni = navyky.filter((n) => !n.do || n.do > dnes());
+  const aktivni = navyky.filter((n) => !n.ukonceno && (!n.do || n.do > dnes()));
   const zmen = (nid, zmena) => setNavyky(navyky.map((n) => (n.id === nid ? { ...n, ...zmena } : n)));
   const pridat = (text) => setNavyky([...navyky, { id: id(), nazev: text, kat: odhadKategorie(text), min: 0, od: dnes() }]);
   const prestat = (n) => {
     if (!confirm(`Přestat plnit „${n.nazev}“? Dosavadní historie zůstane ve statistikách.`)) return;
-    zmen(n.id, { do: dnes() });
+    // Dnes už splněná zůstane dnes vidět i s body, zmizí až od zítřka.
+    zmen(n.id, { do: nactiDen(dnes()).navyky?.[n.id] ? posun(dnes(), 1) : dnes(), ukonceno: true });
     oznam(`„${n.nazev}“ už se nebude objevovat`);
   };
   return (
