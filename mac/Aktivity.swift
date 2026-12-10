@@ -1,8 +1,6 @@
-// Každodenní aktivity pro pomocníka: jen čtení z datového repa Kubis Productive.
-// Aplikace je ukládá do data/zaklad.json (klíč „navyky“ = definice) a do
-// data/RRRR-MM.json (klíč „den:RRRR-MM-DD“ → navyky = splněné, navykyCas = naplánovaný čas).
-// Odškrtává se jen v aplikaci: kdyby pomocník přepsal záznam dne, mohl by smazat
-// neodeslané změny z iPhonu.
+// Každodenní aktivity pro hlídač: převod záznamů aplikace ({_t, v}) na seznam na dnešek.
+// Klíč „navyky“ = definice, „den:RRRR-MM-DD“ → navyky = splněné, navykyCas = naplánovaný čas.
+// Hlídač je jen čte; odškrtává se v okně aplikace.
 
 import Foundation
 
@@ -55,46 +53,4 @@ func aktivityDne(zaklad: Data, mesic: Data?, datum: String) -> [Aktivita] {
         let kb = b.element.cas.isEmpty ? "99:99" : b.element.cas
         return ka == kb ? a.offset < b.offset : ka < kb
     }.map { $0.element }
-}
-
-/// Stáhne soubor z data/ v repu jako surová data (funguje i pro soubory nad 1 MB).
-/// 404 vrací prázdný výsledek bez chyby (měsíc ještě nemá žádný den).
-func stahniSoubor(repo: String, token: String, nazev: String, hotovo: @escaping (Result<Data?, Error>) -> Void) {
-    guard let url = URL(string: "https://api.github.com/repos/\(repo)/contents/data/\(nazev)") else { return }
-    var r = URLRequest(url: url)
-    r.cachePolicy = .reloadIgnoringLocalCacheData
-    r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-    r.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
-    r.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-    r.setValue("kubis-pomocnik", forHTTPHeaderField: "User-Agent")
-    URLSession.shared.dataTask(with: r) { data, odpoved, chyba in
-        let kod = (odpoved as? HTTPURLResponse)?.statusCode ?? 0
-        if let chyba { return hotovo(.failure(chyba)) }
-        if kod == 404 { return hotovo(.success(nil)) }
-        guard (200..<300).contains(kod) else {
-            let text = kod == 401 ? "token neplatí" : kod == 403 ? "token nemá přístup k repu" : "GitHub odpověděl \(kod)"
-            return hotovo(.failure(NSError(domain: "kubis", code: kod, userInfo: [NSLocalizedDescriptionKey: text])))
-        }
-        hotovo(.success(data))
-    }.resume()
-}
-
-/// Načte aktivity na `datum`: zaklad.json a soubor měsíce zároveň.
-func nactiAktivity(repo: String, token: String, datum: String, hotovo: @escaping (Result<[Aktivita], Error>) -> Void) {
-    let skupina = DispatchGroup()
-    var zaklad: Result<Data?, Error> = .success(nil)
-    var mesic: Result<Data?, Error> = .success(nil)
-    skupina.enter()
-    stahniSoubor(repo: repo, token: token, nazev: "zaklad.json") { zaklad = $0; skupina.leave() }
-    skupina.enter()
-    stahniSoubor(repo: repo, token: token, nazev: "\(datum.prefix(7)).json") { mesic = $0; skupina.leave() }
-    skupina.notify(queue: .main) {
-        switch (zaklad, mesic) {
-        case (.failure(let e), _), (_, .failure(let e)):
-            hotovo(.failure(e))
-        case (.success(let z), .success(let m)):
-            guard let z else { return hotovo(.success([])) }
-            hotovo(.success(aktivityDne(zaklad: z, mesic: m, datum: datum)))
-        }
-    }
 }

@@ -5,24 +5,24 @@
 	<key>CFBundleIdentifier</key>
 	<string>cz.kubis.den.pomocnik</string>
 	<key>CFBundleName</key>
-	<string>Kubis Productive Pomocník</string>
+	<string>Kubis Productive</string>
 	<key>CFBundleDisplayName</key>
-	<string>Kubis Productive Pomocník</string>
+	<string>Kubis Productive</string>
 	<key>CFBundleExecutable</key>
-	<string>KubisPomocnik</string>
+	<string>KubisProductive</string>
 	<key>CFBundleIconFile</key>
 	<string>ikona</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0</string>
+	<string>2.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
-	<key>LSUIElement</key>
-	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Pomocník čte adresu otevřené stránky v Safari, aby poznal YouTube a Instagram, a po limitu tě z nich přesměruje.</string>
+	<string>Kubis Productive čte adresu otevřené stránky v Safari, aby poznal YouTube a Instagram, a po limitu panel zavře.</string>
 </dict>
 </plist>

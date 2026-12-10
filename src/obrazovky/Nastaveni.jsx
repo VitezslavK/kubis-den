@@ -146,7 +146,7 @@ export function Nastaveni() {
             <input class="vstup" type="time" value={nast.budicek || '22:30'} onChange={(e) => setNast({ ...nast, budicek: e.target.value })} />
           </label>
           <p class="male tlumene" style={{ margin: 0 }}>
-            Když otevřeš Kubis Productive po tomhle čase a zítřek ještě nemáš naplánovaný, aplikace skočí rovnou do plánování. Na Macu tě při otevřené aplikaci upozorní sama.
+            Když otevřeš Kubis Productive po tomhle čase a zítřek ještě nemáš naplánovaný, aplikace skočí rovnou do plánování. Na Macu tě upozorní aplikace Kubis Productive.
           </p>
           <p class="male tlumene" style={{ margin: 0 }}>
             <strong>Na iPhonu:</strong> webová aplikace se sama vzbudit neumí. V Hodinách si nastav budík na {nast.budicek || '22:30'} s opakováním každý den a názvem „Kubis Productive“. Ve druhé fázi ho nahradí automatizace ve Zkratkách.
@@ -175,7 +175,7 @@ export function Nastaveni() {
             <strong>iPhone:</strong> otevři {adresa} v Safari → Sdílet → Přidat na plochu.
           </li>
           <li>
-            <strong>Mac:</strong> otevři stejnou adresu v Safari → Soubor → Přidat do Docku.
+            <strong>Mac:</strong> aplikace Kubis Productive ve složce Aplikace (okno a hlídač v liště v jednom). Má vlastní úložiště, takže v ní jednou nastav GitHub token, nebo do ní nahraj zálohu.
           </li>
           <li>Po prvním otevření funguje i bez internetu.</li>
         </ul>

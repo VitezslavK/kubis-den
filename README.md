@@ -8,7 +8,7 @@ Je to webová aplikace (PWA), kterou si přidáš na plochu. Funguje offline a d
 
 1. **Hlavní aplikace (hotovo):** Dnes, Plán s Claudem, Projekty, Přehled a odměny, Gym, Vlak, Akademie, Nastavení, offline režim, synchronizace přes GitHub.
 2. **Hlídač na iPhonu přes Zkratky (hotovo, čeká na vyzkoušení na iPhonu):** YouTube po limitu pryč, Instagram se zeptá „Reelsky, nebo zprávy?“, budíček ve 22:30 pošle čas z telefonu do aplikace. Návod je v aplikaci pod Více → Hlídač.
-3. **Pomocník na Macu v horní liště (hotovo):** měří aplikace a weby v Safari (sám, databáze Času u obrazovky je bez Plného přístupu k disku zamčená), po limitu přesměruje YouTube a Instagram, reelsky na zprávy, budíček ve 22:30, data posílá do `data/mac.json`. Sestavení: `mac/sestav.sh`.
+3. **Aplikace pro Mac (hotovo):** jedna aplikace `Kubis Productive.app`: okno s webovou aplikací (WKWebView) a hlídač v horní liště. Hlídač měří aplikace a weby v Safari (sám, databáze Času u obrazovky je bez Plného přístupu k disku zamčená), po limitu zavře panel s YouTube/Instagramem, reelsky na zprávy, budíček ve 22:30, připomínky každodenních aktivit. Data z Macu zapisuje rovnou do aplikace (`hlidac:mac`) a pro iPhone je posílá do `data/mac.json`. Sestavení: `mac/sestav.sh`.
 4. **Statistiky a ladění (hotovo):** obrazovka Statistiky (7 a 30 dní, porovnání s minulým obdobím, zrcadlový graf produktivního a ztraceného času, kategorie, projekty, postřehy), týdenní rozbor s Claudem, body i za dny jen s daty z hlídačů, Claude SDK se načítá až při použití (hlavní balík 123 kB místo 500+).
 
 ## Vývoj
@@ -31,4 +31,4 @@ Náhled z kořene `kubis studio` jde i přes `.claude/launch.json` (`kubis-den-d
 - `src/jadro/model.js`: kategorie, struktura dne a body. Body se počítají z dat, takže sedí na všech zařízeních.
 - `public/sw.js` + `scripts/po-sestaveni.mjs`: offline režim.
 - `zkratky/generuj.py`: vyrobí a podepíše (`shortcuts sign`) zkratky Kubis Hlidac a Kubis Vecer do `public/zkratky/`. Hlídač si drží stav v iCloud Drive/Shortcuts/KubisDen/hlidac.json, Večer ho pošle do `data/hlidac.json` v datovém repu. Aplikace tenhle soubor jen čte (`hlidac:*`).
-- `mac/Pomocnik.swift`: pomocník v liště (Swift, AppKit, bez Xcode projektu). `mac/sestav.sh` ho přeloží `swiftc`, přidá ikonu a podepíše ad-hoc do `mac/build/`. Stav dne v ~/Library/Application Support/KubisDen/stav.json, GitHub token v Klíčence. `--test` vyrobí testovací verze do `zkratky/test/`.
+- `mac/`: aplikace pro Mac (Swift, AppKit, bez Xcode projektu). `Pomocnik.swift` = hlídač v liště a menu, `Okno.swift` = okno s webovou aplikací a most do jejích dat (čte každodenní aktivity a GitHub token z IndexedDB, zapisuje `hlidac:mac`), `Aktivity.swift` = převod aktivit na dnešek. `mac/sestav.sh` je přeloží `swiftc`, přidá ikonu a podepíše ad-hoc do `mac/build/`. Stav dne v ~/Library/Application Support/KubisDen/stav.json, data okna v ~/Library/WebKit/cz.kubis.den.pomocnik. `--test` vyrobí testovací verze do `zkratky/test/`.

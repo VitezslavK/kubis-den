@@ -1,14 +1,18 @@
-// Kubis Productive Pomocník: malá aplikace v horní liště Macu.
+// Kubis Productive pro Mac: okno s aplikací (Okno.swift) a hlídač v horní liště v jednom.
+// Hlídač:
 // - měří čas v aplikacích a na webech v Safari (jen když u Macu opravdu jsi),
 // - po denním limitu tě vyhodí z YouTube a Instagramu, reelsky přesměruje na zprávy,
 // - ve 22:30 připomene večerní plánování,
 // - ukazuje dnešní každodenní aktivity a v naplánovaný čas připomene ty nesplněné,
-// - každých 10 minut pošle souhrn do datového repa Kubis Productive (data/mac.json).
-// Sestavení: mac/sestav.sh (spolu s Aktivity.swift)
+// - data z Macu zapisuje rovnou do aplikace a každých 10 minut je pošle i do datového repa
+//   (data/mac.json), aby je viděl iPhone; token bere z Nastavení aplikace.
+// Okno se zavřením (i ⌘Q) jen schová, hlídač běží dál. Úplně se ukončí jen z menu v liště.
+// Sestavení: mac/sestav.sh (Pomocnik.swift, Okno.swift, Aktivity.swift)
 
 import Cocoa
 import Security
 import ServiceManagement
+import WebKit
 
 let ADRESA_APLIKACE = "https://vitezslavk.github.io/kubis-den/"
 let SLUZBA_KLICENKY = "cz.kubis.den.pomocnik"
@@ -54,7 +58,7 @@ func hezkyCas(_ s: Double) -> String {
     return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min"
 }
 
-// MARK: - Klíčenka (GitHub token)
+// MARK: - Klíčenka (GitHub token ze starších verzí pomocníka; nový se bere z Nastavení aplikace)
 
 enum Klicenka {
     static func nacti() -> String? {
@@ -67,15 +71,6 @@ enum Klicenka {
         var vysledek: AnyObject?
         guard SecItemCopyMatching(dotaz as CFDictionary, &vysledek) == errSecSuccess, let d = vysledek as? Data else { return nil }
         return String(data: d, encoding: .utf8)
-    }
-
-    static func uloz(_ token: String) {
-        let zaklad: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: SLUZBA_KLICENKY]
-        SecItemDelete(zaklad as CFDictionary)
-        guard !token.isEmpty else { return }
-        var novy = zaklad
-        novy[kSecValueData as String] = Data(token.utf8)
-        SecItemAdd(novy as CFDictionary, nil)
     }
 }
 
@@ -95,6 +90,12 @@ final class Safari {
         if chyba != nil { return nil }
         let s = r?.stringValue ?? ""
         return s.isEmpty ? nil : s
+    }
+
+    func zavriPanel() {
+        let skript = NSAppleScript(source: "tell application \"Safari\" to close current tab of front window")
+        var chyba: NSDictionary?
+        skript?.executeAndReturnError(&chyba)
     }
 
     func presmeruj(na url: String) {
@@ -132,19 +133,26 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var odlozenyBudicek: Date?
     var chybaOdeslani = ""
     var tiku = 0
-    // Každodenní aktivity z datového repa (jen pro čtení, obnovují se po 5 minutách).
+    // Každodenní aktivity přímo z aplikace v okně (jen pro čtení, obnovují se po minutě).
     var aktivity: [Aktivita] = []
     var aktivityDatum = ""
     var aktivityNacteno = Date.distantPast
     var aktivityNacitam = false
-    var chybaAktivit = ""
     var pripominam = false
     var poNacteni: [() -> Void] = []
+    var okno: OknoAplikace!
+    var opravduUkoncit = false
+    var spustenoPoPrihlaseni = false
+    var posledniZapisDoAplikace = Date.distantPast
+    // Token a repo z Nastavení aplikace (mistni:tajne).
+    var webToken: String?
+    var webRepo: String?
+    var token: String? { (webToken?.isEmpty == false ? webToken : nil) ?? Klicenka.nacti() }
 
     let nast = UserDefaults.standard
     var limitYT: Int { nast.object(forKey: "limitYT") as? Int ?? 30 }
     var limitIG: Int { nast.object(forKey: "limitIG") as? Int ?? 30 }
-    var repo: String { nast.string(forKey: "repo") ?? VYCHOZI_REPO }
+    var repo: String { (webRepo?.isEmpty == false ? webRepo : nil) ?? nast.string(forKey: "repo") ?? VYCHOZI_REPO }
     var budicek: (Int, Int) { (nast.object(forKey: "budicekH") as? Int ?? 22, nast.object(forKey: "budicekM") as? Int ?? 30) }
 
     static var souborStavu: URL {
@@ -162,9 +170,23 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         super.init()
     }
 
+    func applicationWillFinishLaunching(_ n: Notification) {
+        // Po přihlášení do Macu startovat jen hlídač, okno neotvírat.
+        if let e = NSAppleEventManager.shared().currentAppleEvent, e.eventID == kAEOpenApplication,
+           e.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
+            spustenoPoPrihlaseni = true
+        }
+    }
+
     func applicationDidFinishLaunching(_ n: Notification) {
+        NSApp.mainMenu = hlavniMenu()
+        okno = OknoAplikace(adresa: URL(string: ADRESA_APLIKACE)!)
+        if !spustenoPoPrihlaseni { okno.ukaz() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.opravduUkoncit = true
+        }
         if let tl = lista.button {
-            tl.image = NSImage(systemSymbolName: "hourglass", accessibilityDescription: "Kubis Productive Pomocník")
+            tl.image = NSImage(systemSymbolName: "hourglass", accessibilityDescription: "Kubis Productive")
             tl.imagePosition = .imageLeading
         }
         menu.delegate = self
@@ -181,6 +203,63 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ n: Notification) { ulozStav() }
+
+    // Klepnutí na ikonu v Docku vrátí okno.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        okno.ukaz()
+        return false
+    }
+
+    // ⌘Q i „Ukončit“ v Docku jen schovají okno, aby hlídač nešel omylem vypnout.
+    func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
+        if opravduUkoncit { return .terminateNow }
+        okno.okno.orderOut(nil)
+        NSApp.hide(nil)
+        return .terminateCancel
+    }
+
+    func hlavniMenu() -> NSMenu {
+        let hlavni = NSMenu()
+        func pridej(_ nazev: String, _ polozky: [NSMenuItem]) {
+            let p = NSMenuItem(title: nazev, action: nil, keyEquivalent: "")
+            let m = NSMenu(title: nazev)
+            polozky.forEach { m.addItem($0) }
+            p.submenu = m
+            hlavni.addItem(p)
+        }
+        func pol(_ t: String, _ a: Selector?, _ k: String, _ mod: NSEvent.ModifierFlags = .command, cil: AnyObject? = nil) -> NSMenuItem {
+            let i = NSMenuItem(title: t, action: a, keyEquivalent: k)
+            i.keyEquivalentModifierMask = mod
+            if let cil { i.target = cil }
+            return i
+        }
+        pridej("Kubis Productive", [
+            pol("Skrýt okno", #selector(schovejOkno), "q", cil: self),
+            pol("Skrýt ostatní", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            .separator(),
+            pol("Ukončit i hlídač", #selector(ukoncit), ""),
+        ])
+        pridej("Úpravy", [
+            pol("Zpět", Selector(("undo:")), "z"),
+            pol("Znovu", Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            pol("Vyjmout", #selector(NSText.cut(_:)), "x"),
+            pol("Kopírovat", #selector(NSText.copy(_:)), "c"),
+            pol("Vložit", #selector(NSText.paste(_:)), "v"),
+            pol("Vybrat vše", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        pridej("Zobrazení", [
+            pol("Obnovit", #selector(obnovOkno), "r", cil: self),
+        ])
+        pridej("Okno", [
+            pol("Minimalizovat", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            pol("Zavřít", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        return hlavni
+    }
+
+    @objc func schovejOkno() { okno.okno.orderOut(nil); NSApp.hide(nil) }
+    @objc func obnovOkno() { okno.obnov() }
 
     // MARK: Měření
 
@@ -217,8 +296,12 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         posledniTik = ted
         novyDen()
         hlidejBudicek(ted)
-        if ted.timeIntervalSince(aktivityNacteno) > 300 || aktivityDatum != stav.datum { obnovAktivity() }
+        if ted.timeIntervalSince(aktivityNacteno) > 60 || aktivityDatum != stav.datum { obnovAktivity() }
         hlidejAktivity(ted)
+        if ted.timeIntervalSince(posledniZapisDoAplikace) > 60 {
+            posledniZapisDoAplikace = ted
+            okno.zapisHlidac("hlidac:mac", hodnota: vystup())
+        }
 
         guard let app = NSWorkspace.shared.frontmostApplication else { return }
         let bundle = app.bundleIdentifier ?? ""
@@ -278,14 +361,15 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func vyhod(_ app: NSRunningApplication, _ titulek: String, _ text: String) {
         if app.bundleIdentifier == "com.apple.Safari" {
-            safari.presmeruj(na: ADRESA_APLIKACE + "#/dnes")
+            safari.zavriPanel()
         } else {
             // Webová aplikace v Docku: Safari ovládat nejde, tak ji aspoň schovat.
             app.hide()
         }
+        okno.ukaz(cesta: "#/dnes")
         guard Date().timeIntervalSince(posledniVyhozeni) > 60 else { return }
         posledniVyhozeni = Date()
-        upozorni(titulek, text + " Vrať se k plánu v Kubis Productive.")
+        upozorni(titulek, text + " Vrať se k plánu.")
     }
 
     func upozorni(_ titulek: String, _ text: String) {
@@ -332,27 +416,26 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Každodenní aktivity
 
     func obnovAktivity(_ potom: (() -> Void)? = nil) {
-        guard let token = Klicenka.nacti(), !token.isEmpty else {
-            aktivity = []
-            chybaAktivit = ""
-            potom?()
-            return
-        }
         if let potom { poNacteni.append(potom) }
-        if aktivityNacitam { return }
+        if aktivityNacitam || okno == nil { return }
         aktivityNacitam = true
         let datum = dnesniDatum()
-        nactiAktivity(repo: repo, token: token, datum: datum) { [weak self] vysledek in
+        let klicDne = "den:\(datum)"
+        okno.prectiZaznamy(["navyky", klicDne, "mistni:tajne"]) { [weak self] zaznamy in
             guard let self else { return }
             self.aktivityNacitam = false
-            self.aktivityNacteno = Date()
-            switch vysledek {
-            case .success(let a):
-                self.aktivity = a
+            if let zaznamy {
+                self.aktivityNacteno = Date()
+                let zaklad = (try? JSONSerialization.data(withJSONObject: ["navyky": zaznamy["navyky"] ?? NSNull()])) ?? Data()
+                let mesic = try? JSONSerialization.data(withJSONObject: [klicDne: zaznamy[klicDne] ?? NSNull()])
+                self.aktivity = aktivityDne(zaklad: zaklad, mesic: mesic, datum: datum)
                 self.aktivityDatum = datum
-                self.chybaAktivit = ""
-            case .failure(let e):
-                self.chybaAktivit = e.localizedDescription
+                let tajne = (zaznamy["mistni:tajne"] as? [String: Any])?["v"] as? [String: Any]
+                self.webToken = (tajne?["ghToken"] as? String)?.trimmingCharacters(in: .whitespaces)
+                self.webRepo = (tajne?["ghRepo"] as? String)?.trimmingCharacters(in: .whitespaces)
+            } else {
+                // Aplikace v okně se ještě načítá: zkusit znovu za 5 s.
+                self.aktivityNacteno = Date().addingTimeInterval(-55)
             }
             self.obnovTitulek()
             let cekajici = self.poNacteni
@@ -362,7 +445,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // V naplánovaný čas (nejpozději do hodiny) připomene nesplněnou aktivitu.
-    // Předtím načte čerstvá data, aby nepřipomínal něco, co jsi mezitím odškrtl na iPhonu.
+    // Předtím načte čerstvá data, aby nepřipomínal něco, co jsi mezitím odškrtl.
     func hlidejAktivity(_ ted: Date) {
         guard !pripominam, aktivityDatum == stav.datum else { return }
         let c = Calendar.current.dateComponents([.hour, .minute], from: ted)
@@ -383,13 +466,13 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.stav.pripomenuto = (self.stav.pripomenuto ?? []) + [a.id]
             self.ulozStav()
             NSApp.activate(ignoringOtherApps: true)
-            let okno = NSAlert()
-            okno.messageText = "Čas na: \(a.nazev)"
-            okno.informativeText = "Naplánoval sis ji na \(a.cas)\(a.min > 0 ? ", \(a.min) min" : ""). Až ji dáš, odškrtni ji v Kubis Productive."
-            okno.addButton(withTitle: "Otevřít Kubis Productive")
-            okno.addButton(withTitle: "Za 15 minut")
-            okno.addButton(withTitle: "Dnes už ne")
-            let volba = okno.runModal()
+            let dotaz = NSAlert()
+            dotaz.messageText = "Čas na: \(a.nazev)"
+            dotaz.informativeText = "Naplánoval sis ji na \(a.cas)\(a.min > 0 ? ", \(a.min) min" : ""). Až ji dáš, odškrtni ji v aplikaci."
+            dotaz.addButton(withTitle: "Otevřít Kubis Productive")
+            dotaz.addButton(withTitle: "Za 15 minut")
+            dotaz.addButton(withTitle: "Dnes už ne")
+            let volba = dotaz.runModal()
             if volba == .alertFirstButtonReturn {
                 self.otevriAplikaci(cesta: "#/dnes")
             } else if volba == .alertSecondButtonReturn {
@@ -435,9 +518,11 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func odesli(rucne: Bool) {
         posledniOdeslani = Date()
-        guard let token = Klicenka.nacti(), !token.isEmpty else {
-            chybaOdeslani = "chybí GitHub token"
-            if rucne { upozorni("Chybí GitHub token", "Nastav ho v menu pomocníka (stejný token jako v Kubis Productive).") }
+        okno?.zapisHlidac("hlidac:mac", hodnota: vystup())
+        posledniZapisDoAplikace = Date()
+        guard let token, !token.isEmpty else {
+            chybaOdeslani = "pro iPhone chybí GitHub token"
+            if rucne { upozorni("Data z Macu jsou v aplikaci", "Aby je viděl i iPhone, nastav GitHub token v aplikaci v Nastavení → Synchronizace.") }
             return
         }
         let iso = ISO8601DateFormatter().string(from: Date())
@@ -474,7 +559,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                     if rucne {
                         self.upozorni(self.chybaOdeslani.isEmpty ? "Odesláno" : "Neodesláno",
-                                      self.chybaOdeslani.isEmpty ? "Data z Macu jsou v Kubis Productive." : self.chybaOdeslani)
+                                      self.chybaOdeslani.isEmpty ? "Data z Macu jsou v aplikaci i na GitHubu pro iPhone." : self.chybaOdeslani)
                     }
                 }
             }.resume()
@@ -517,7 +602,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         m.addItem(.separator())
         m.addItem(polozka("Otevřít Kubis Productive", #selector(otevri), klavesa: "o"))
-        m.addItem(polozka("Odeslat do Kubis Productive teď", #selector(odesliTed)))
+        m.addItem(polozka("Odeslat data z Macu teď", #selector(odesliTed)))
 
         let limity = NSMenuItem(title: "Limity", action: nil, keyEquivalent: "")
         let pod = NSMenu()
@@ -533,51 +618,51 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         limity.submenu = pod
         m.addItem(limity)
 
-        m.addItem(polozka(Klicenka.nacti() == nil ? "Nastavit GitHub token…" : "Změnit GitHub token…", #selector(nastavToken)))
         let prihlaseni = polozka("Spouštět po přihlášení", #selector(prepniPrihlaseni))
         prihlaseni.state = SMAppService.mainApp.status == .enabled ? .on : .off
         m.addItem(prihlaseni)
-        if !chybaOdeslani.isEmpty { m.addItem(polozka("Odesílání: \(chybaOdeslani)")) }
+        if !chybaOdeslani.isEmpty {
+            let p = polozka("Odesílání: \(chybaOdeslani)", #selector(otevriNastaveni))
+            p.toolTip = "Otevře Nastavení aplikace"
+            m.addItem(p)
+        }
         m.addItem(.separator())
-        m.addItem(polozka("Ukončit pomocníka", #selector(ukoncit), klavesa: "q"))
+        m.addItem(polozka("Ukončit Kubis Productive i hlídač", #selector(ukoncit), klavesa: "q"))
     }
 
     func pridejAktivity(_ m: NSMenu) {
-        if Date().timeIntervalSince(aktivityNacteno) > 60 { obnovAktivity() }
-        guard Klicenka.nacti() != nil else {
+        if Date().timeIntervalSince(aktivityNacteno) > 30 { obnovAktivity() }
+        if aktivityDatum != stav.datum {
             m.addItem(polozka("Každodenní aktivity"))
-            m.addItem(polozka("   Ukážou se po nastavení GitHub tokenu"))
+            m.addItem(polozka("   Načítám…"))
             m.addItem(.separator())
             return
         }
-        let dnesni = aktivityDatum == stav.datum ? aktivity : []
-        if dnesni.isEmpty && chybaAktivit.isEmpty && aktivityDatum == stav.datum { return }
-        let hotove = dnesni.filter { $0.hotovo }.count
-        m.addItem(polozka(dnesni.isEmpty ? "Každodenní aktivity" : "Každodenní aktivity: \(hotove) z \(dnesni.count)"))
-        if !chybaAktivit.isEmpty {
-            m.addItem(polozka("   Nejde načíst: \(chybaAktivit)"))
-        } else if aktivityDatum != stav.datum {
-            m.addItem(polozka("   Načítám…"))
-        }
-        for a in dnesni {
+        guard !aktivity.isEmpty else { return }
+        let hotove = aktivity.filter { $0.hotovo }.count
+        m.addItem(polozka("Každodenní aktivity: \(hotove) z \(aktivity.count)"))
+        for a in aktivity {
             var text = a.nazev
             if a.min > 0 { text += " – \(a.min) min" }
             if !a.cas.isEmpty { text += " · \(a.cas)" }
             let p = polozka(text, #selector(otevri))
             p.state = a.hotovo ? .on : .off
-            p.toolTip = a.hotovo ? "Splněno" : "Odškrtneš ji v Kubis Productive"
+            p.toolTip = a.hotovo ? "Splněno" : "Odškrtneš ji v okně aplikace"
             m.addItem(p)
         }
         m.addItem(.separator())
     }
 
-    func otevriAplikaci(cesta: String) {
-        if let u = URL(string: ADRESA_APLIKACE + cesta) { NSWorkspace.shared.open(u) }
-    }
+    func otevriAplikaci(cesta: String) { okno.ukaz(cesta: cesta) }
 
-    @objc func otevri() { otevriAplikaci(cesta: "#/dnes") }
+    @objc func otevri() { okno.ukaz() }
+    @objc func otevriNastaveni() { okno.ukaz(cesta: "#/nastaveni") }
     @objc func odesliTed() { odesli(rucne: true) }
-    @objc func ukoncit() { ulozStav(); NSApp.terminate(nil) }
+    @objc func ukoncit() {
+        ulozStav()
+        opravduUkoncit = true
+        NSApp.terminate(nil)
+    }
 
     @objc func nastavLimit(_ p: NSMenuItem) {
         guard let o = p.representedObject as? [Any], let klic = o[0] as? String, let min = o[1] as? Int else { return }
@@ -586,29 +671,11 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         obnovTitulek()
     }
 
-    @objc func nastavToken() {
-        NSApp.activate(ignoringOtherApps: true)
-        let a = NSAlert()
-        a.messageText = "GitHub token pro Kubis Productive"
-        a.informativeText = "Stejný token jako v Nastavení aplikace (repo \(repo), oprávnění Contents: Read and write). Uloží se do Klíčenky."
-        let pole = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-        a.accessoryView = pole
-        a.addButton(withTitle: "Uložit")
-        a.addButton(withTitle: "Zrušit")
-        a.window.initialFirstResponder = pole
-        if a.runModal() == .alertFirstButtonReturn {
-            Klicenka.uloz(pole.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
-            odesli(rucne: true)
-            aktivityNacteno = .distantPast
-            obnovAktivity()
-        }
-    }
-
     @objc func prepniPrihlaseni() {
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
         } catch {
-            upozorni("Nejde nastavit", "Přesuň pomocníka do složky Aplikace a zkus to znovu. (\(error.localizedDescription))")
+            upozorni("Nejde nastavit", "Přesuň Kubis Productive do složky Aplikace a zkus to znovu. (\(error.localizedDescription))")
         }
     }
 }
@@ -619,7 +686,7 @@ enum Spusteni {
         let app = NSApplication.shared
         let pomocnik = Pomocnik()
         app.delegate = pomocnik
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.regular)
         app.run()
     }
 }

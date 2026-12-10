@@ -17,7 +17,7 @@ const AUTOMATIZACE = [
 
 const CEKA = {
   'hlidac:telefon': 'Z iPhonu zatím nic nepřišlo. Data se posílají večer zkratkou Kubis Večer.',
-  'hlidac:mac': 'Z Macu zatím nic nepřišlo. Pomocník v liště posílá data každých 10 minut, jakmile mu nastavíš GitHub token.',
+  'hlidac:mac': 'Z Macu zatím nic nepřišlo. Aplikace Kubis Productive pro Mac zapisuje data rovnou do sebe a pro iPhone je každých 10 minut posílá přes GitHub (potřebuje token v Nastavení).',
 };
 
 function StavZdroje({ klic, nazev }) {
@@ -136,15 +136,16 @@ export function Hlidac() {
       <section class="karta" aria-labelledby="h-mac">
         <div class="karta-hlava">
           <h2 id="h-mac">
-            <Laptop size={20} aria-hidden="true" /> Pomocník na Macu
+            <Laptop size={20} aria-hidden="true" /> Hlídač na Macu
           </h2>
         </div>
         <ul class="male" style={{ margin: 0, paddingLeft: 20 }}>
-          <li>V horní liště jsou přesýpací hodiny s údajem „YT 12/30“: minuty na YouTube z denního limitu.</li>
+          <li>Na Macu je Kubis Productive jedna aplikace: okno s touhle aplikací a hlídač v horní liště. Zavřením okna (i ⌘Q) se jen schová, hlídač běží dál. Úplně se vypne jen z menu v liště.</li>
+          <li>V liště jsou přesýpací hodiny s údajem „YT 12/30“ (minuty na YouTube z denního limitu) a „✓ 2/3“ (splněné každodenní aktivity).</li>
           <li>Měří čas v aplikacích a na webech v Safari, jen když u Macu opravdu jsi. U YouTube a Instagramu počítá i video bez pohybu myši.</li>
-          <li>Po limitu přesměruje YouTube a Instagram na Kubis Productive, reelsky rovnou na zprávy. Ve 22:30 vyskočí budíček na plánování.</li>
+          <li>Po limitu zavře panel s YouTube nebo Instagramem a ukáže tuhle aplikaci, reelsky přesměruje rovnou na zprávy. Ve 22:30 vyskočí budíček na plánování a v naplánovaný čas připomene každodenní aktivity.</li>
           <li>Při prvním YouTube se macOS zeptá, jestli smí ovládat Safari. Dej Povolit, jinak weby nepozná.</li>
-          <li>V menu nastav GitHub token (stejný jako tady v Nastavení), limity a Spouštět po přihlášení.</li>
+          <li>Data z Macu vidíš tady hned. Pro iPhone je posílá přes GitHub token z Nastavení. V menu v liště jsou limity a Spouštět po přihlášení.</li>
         </ul>
       </section>
     </>
