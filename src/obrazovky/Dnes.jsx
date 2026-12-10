@@ -327,7 +327,7 @@ export function Dnes() {
       <section class="karta" aria-labelledby="plan-nadpis">
         <div class="karta-hlava">
           <h2 id="plan-nadpis">
-            <ListChecks size={20} aria-hidden="true" /> Plán {jeDnes ? 'na dnes' : ''}
+            <ListChecks size={20} aria-hidden="true" /> Aktivity {jeDnes ? 'na dnes' : ''}
           </h2>
           {d.planHotovVecer && <span class="stitek zeleny">naplánováno večer</span>}
         </div>
