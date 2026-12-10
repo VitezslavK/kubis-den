@@ -130,3 +130,32 @@ export function textProClauda(s, p) {
   ];
   return radky.filter(Boolean).join('\n');
 }
+
+// YouTube a Instagram po týdnech (pondělí až neděle), posledních `pocet` týdnů včetně aktuálního.
+export function socialniPoTydnech(pocet = 8, konec = dnes()) {
+  const denTydne = (new Date(konec + 'T12:00:00').getDay() + 6) % 7; // 0 = pondělí
+  const pondeli = posun(konec, -denTydne);
+  const tydny = [];
+  for (let w = pocet - 1; w >= 0; w--) {
+    const od = posun(pondeli, -7 * w);
+    const dny = [];
+    for (let i = 0; i < 7; i++) {
+      const d = posun(od, i);
+      if (d <= konec) dny.push(d);
+    }
+    let yt = 0;
+    let ig = 0;
+    let reelsNe = 0;
+    let sDaty = 0;
+    for (const d of dny) {
+      const s = socialniDne(d);
+      if (!s) continue;
+      sDaty++;
+      yt += s.youtube;
+      ig += s.instagram;
+      reelsNe += s.reelsNe;
+    }
+    tydny.push({ od, do: posun(od, 6), yt, ig, reelsNe, sDaty, aktualni: w === 0, prumer: sDaty ? (yt + ig) / sDaty : 0 });
+  }
+  return tydny;
+}

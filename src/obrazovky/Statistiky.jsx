@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
-import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb, Laptop } from 'lucide-preact';
+import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb, Laptop, Smartphone } from 'lucide-preact';
 import { useKlic, useKlice } from '../jadro/uloziste.js';
 import { klicDne } from '../jadro/model.js';
 import { minuty, hezkyDen, nazevDne, dnes } from '../jadro/datum.js';
-import { souhrn, obdobi, textProClauda } from '../jadro/statistiky.js';
+import { souhrn, obdobi, textProClauda, socialniPoTydnech } from '../jadro/statistiky.js';
 import { maKlic, rozbor } from '../jadro/claude.js';
 import { Tecka } from '../komponenty.jsx';
 
@@ -157,6 +157,144 @@ function GrafDnu({ rada, delka }) {
                     <td>{minuty(x.produktivni)}</td>
                     <td>{minuty(x.ztraceno)}</td>
                     <td>{x.planu ? `${x.hotovo}/${x.planu}` : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+const kratce = (d) => `${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.`;
+
+// Průměr za den v každém týdnu, aby šel porovnat i rozjetý týden nebo týden bez některých dat.
+function GrafTydnu() {
+  const [vybrany, setVybrany] = useState(null);
+  const tydny = socialniPoTydnech(8);
+  const sDaty = tydny.filter((t) => t.sDaty);
+  const max = Math.max(15, ...tydny.map((t) => t.prumer));
+  const info = vybrany !== null ? tydny[vybrany] : null;
+  const ted = tydny.at(-1);
+  const minule = tydny.at(-2);
+  let souhrnText = '';
+  if (ted.sDaty && minule.sDaty) {
+    const rozdil = ted.prumer - minule.prumer;
+    souhrnText = Math.abs(rozdil) < 3 ? 'skoro stejně jako minulý týden' : `o ${minuty(Math.abs(rozdil))} ${rozdil < 0 ? 'míň' : 'víc'} než minulý týden`;
+  }
+  const za = (t) => (t.sDaty ? (min) => min / t.sDaty : () => 0);
+
+  return (
+    <section class="karta" aria-labelledby="tydny-nadpis">
+      <div class="karta-hlava">
+        <h2 id="tydny-nadpis">
+          <Smartphone size={20} aria-hidden="true" /> YouTube a Instagram po týdnech
+        </h2>
+      </div>
+      {!sDaty.length ? (
+        <p class="prazdne">
+          Zatím žádná data z hlídačů. Nastavíš je ve <a href="#/hlidac">Více → Hlídač</a>.
+        </p>
+      ) : (
+        <>
+          <p class="male" style={{ marginTop: 0 }}>
+            Průměr za den v posledních 8 týdnech.
+            {ted.sDaty > 0 && (
+              <>
+                {' '}
+                Tento týden <strong>{minuty(ted.prumer)}</strong> denně{souhrnText && (
+                  <>
+                    ,{' '}
+                    <span style={{ color: Math.abs(ted.prumer - minule.prumer) < 3 ? undefined : ted.prumer < minule.prumer ? 'var(--akcent)' : 'var(--nebezpeci)', fontWeight: 600 }}>{souhrnText}</span>
+                  </>
+                )}.
+              </>
+            )}
+          </p>
+          <div class="legenda" style={{ marginTop: 0, marginBottom: 12 }}>
+            <span>
+              <span class="znacka" style={{ background: 'var(--graf-youtube)' }} /> YouTube
+            </span>
+            <span>
+              <span class="znacka" style={{ background: 'var(--graf-instagram)' }} /> Instagram
+            </span>
+          </div>
+          <div class="sloupky" style={{ '--sloupcu': tydny.length }} onMouseLeave={() => setVybrany(null)}>
+            {tydny.map((t, i) => {
+              const f = za(t);
+              return (
+                <button
+                  type="button"
+                  class={`sloupky-den ${vybrany === i ? 'vybrany' : ''}`}
+                  aria-label={`Týden od ${kratce(t.od)}: průměrně ${minuty(t.prumer)} denně, YouTube ${minuty(t.yt)}, Instagram ${minuty(t.ig)} celkem`}
+                  onMouseEnter={() => setVybrany(i)}
+                  onFocus={() => setVybrany(i)}
+                  onClick={() => setVybrany(i)}
+                >
+                  <span class="sloupky-stack" style={{ height: `${(t.prumer / max) * 100}%`, width: 'min(100%, 40px)' }}>
+                    {t.yt > 0 && <span style={{ flexGrow: f(t.yt), background: 'var(--graf-youtube)' }} />}
+                    {t.ig > 0 && <span style={{ flexGrow: f(t.ig), background: 'var(--graf-instagram)' }} />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div class="osa" aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${tydny.length}, 1fr)`, gap: '2px' }}>
+            {tydny.map((t) => (
+              <span>{t.aktualni ? 'teď' : kratce(t.od)}</span>
+            ))}
+          </div>
+          <div class="graf-info" aria-live="polite">
+            {info ? (
+              <>
+                <strong>
+                  {kratce(info.od)}–{kratce(info.do)}
+                  {info.aktualni ? ' (tento týden)' : ''}
+                </strong>
+                {info.sDaty ? (
+                  <>
+                    <span>průměrně {minuty(info.prumer)} denně</span>
+                    <span>
+                      <span class="znacka" style={{ background: 'var(--graf-youtube)' }} /> YouTube {minuty(info.yt)}
+                    </span>
+                    <span>
+                      <span class="znacka" style={{ background: 'var(--graf-instagram)' }} /> Instagram {minuty(info.ig)}
+                    </span>
+                    {info.reelsNe > 0 && <span>reelsky ne {info.reelsNe}×</span>}
+                    {info.sDaty < 7 && <span class="tlumene">data z {info.sDaty} dní</span>}
+                  </>
+                ) : (
+                  <span class="tlumene">bez dat z hlídačů</span>
+                )}
+              </>
+            ) : (
+              <span class="tlumene">Najeď nebo klepni na týden pro podrobnosti.</span>
+            )}
+          </div>
+          <details style={{ marginTop: 8 }}>
+            <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
+              Zobrazit jako tabulku
+            </summary>
+            <table class="serie male">
+              <thead>
+                <tr>
+                  <th scope="col">Týden</th>
+                  <th scope="col">Za den</th>
+                  <th scope="col">YouTube</th>
+                  <th scope="col">Instagram</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tydny.map((t) => (
+                  <tr>
+                    <th scope="row">
+                      {kratce(t.od)}–{kratce(t.do)}
+                    </th>
+                    <td>{t.sDaty ? minuty(t.prumer) : '–'}</td>
+                    <td>{t.sDaty ? minuty(t.yt) : '–'}</td>
+                    <td>{t.sDaty ? minuty(t.ig) : '–'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -360,6 +498,7 @@ export function Statistiky() {
       </div>
       <Dlazdice s={s} p={p} />
       <GrafDnu rada={s.rada} delka={delka} />
+      <GrafTydnu />
       <Postrehy s={s} />
       <Kategorie s={s} />
       <NaMacu s={s} />
