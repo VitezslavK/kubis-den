@@ -1,6 +1,6 @@
 // Statistiky za období: vše se počítá z dnů a z dat hlídačů, nic se neukládá.
 import { ziskej } from './uloziste.js';
-import { KATEGORIE, PRODUKTIVNI, navykyDne, nactiDen, minutyPodleKategorii, bodyDne, bonusPlanovani, socialniDne, delkaMin } from './model.js';
+import { KATEGORIE, PRODUKTIVNI, navykyDne, serieNavyku, nactiDen, minutyPodleKategorii, bodyDne, bonusPlanovani, socialniDne, delkaMin } from './model.js';
 import { poslednichDni, posun, nazevDne, dnes } from './datum.js';
 
 export function denniRada(dny) {
@@ -28,7 +28,7 @@ export function denniRada(dny) {
       nalada: den.nalada || 0,
       zaznamy: den.zaznamy || [],
       reelsNe: soc?.reelsNe || 0,
-      navyky: navykyDne(d).map((n) => ({ id: n.id, splneno: !!den.navyky?.[n.id] })),
+      navyky: navykyDne(d).map((n) => ({ id: n.id, splneno: !!den.navyky?.[n.id], cas: den.navykyCas?.[n.id] || '' })),
       mac: soc?.celkemMac || 0,
       macAplikace: soc?.aplikace || null,
     };
@@ -77,14 +77,41 @@ export function souhrn(dny) {
   };
 
   // Každodenní aktivity: kolik dní z těch, kdy byla aktivní, je splněná.
-  const nazvyNavyku = Object.fromEntries((ziskej('navyky', []) || []).map((n) => [n.id, n.nazev]));
+  const definice = Object.fromEntries((ziskej('navyky', []) || []).map((n) => [n.id, n]));
   const navykyMapa = {};
   for (const x of rada)
     for (const n of x.navyky) {
-      const z = (navykyMapa[n.id] ||= { id: n.id, nazev: nazvyNavyku[n.id] || 'Smazaná aktivita', dni: 0, splneno: 0 });
+      const z = (navykyMapa[n.id] ||= {
+        id: n.id,
+        nazev: definice[n.id]?.nazev || 'Smazaná aktivita',
+        min: definice[n.id]?.min || 0,
+        dni: 0,
+        splneno: 0,
+        vynechane: [],
+        sCasem: 0,
+        sCasemSplneno: 0,
+        nejdelsiSerie: 0,
+        _rada: 0,
+      });
       z.dni++;
-      if (n.splneno) z.splneno++;
+      if (n.splneno) {
+        z.splneno++;
+        z._rada++;
+        z.nejdelsiSerie = Math.max(z.nejdelsiSerie, z._rada);
+      } else {
+        z._rada = 0;
+        if (x.d !== dnes()) z.vynechane.push(x.d);
+      }
+      if (n.cas) {
+        z.sCasem++;
+        if (n.splneno) z.sCasemSplneno++;
+      }
     }
+  const konecObdobi = rada.at(-1)?.d;
+  for (const z of Object.values(navykyMapa)) {
+    delete z._rada;
+    z.serieTed = konecObdobi ? serieNavyku(z.id, konecObdobi) : 0;
+  }
   const navyky = Object.values(navykyMapa).sort((a, b) => b.splneno / b.dni - a.splneno / a.dni);
 
   const planu = soucet('planu');
@@ -125,6 +152,24 @@ export function obdobi(delka, konec = dnes()) {
   };
 }
 
+const KRATKE_DNY = { pondělí: 'po', úterý: 'út', středa: 'st', čtvrtek: 'čt', pátek: 'pá', sobota: 'so', neděle: 'ne' };
+
+function textNavyku(s, p) {
+  if (!s.navyky.length) return [];
+  const radky = ['Každodenní aktivity (nadefinované jednou, odškrtávají se každý den):'];
+  for (const n of s.navyky) {
+    const minule = p.navyky.find((x) => x.id === n.id);
+    const casti = [`splněno ${n.splneno} z ${n.dni} dní`];
+    if (minule) casti.push(`předtím ${minule.splneno} z ${minule.dni}`);
+    casti.push(`teď ${n.serieTed} ${n.serieTed === 1 ? 'den' : n.serieTed >= 2 && n.serieTed <= 4 ? 'dny' : 'dní'} v řadě, nejdelší série v období ${n.nejdelsiSerie}`);
+    if (n.vynechane.length) casti.push(`vynecháno: ${n.vynechane.map((d) => KRATKE_DNY[nazevDne(d)] + ' ' + d.slice(8).replace(/^0/, '') + '.').join(', ')}`);
+    if (n.sCasem) casti.push(`s naplánovaným časem splněno ${n.sCasemSplneno} z ${n.sCasem}, bez času ${n.splneno - n.sCasemSplneno} z ${n.dni - n.sCasem}`);
+    const radek = `- ${n.nazev}${n.min ? ` (${n.min} min)` : ''}: ${casti.join('; ')}`;
+    radky.push(radek.endsWith('.') ? radek : radek + '.');
+  }
+  return radky;
+}
+
 // Krátký textový souhrn pro Clauda (týdenní rozbor).
 export function textProClauda(s, p) {
   const h = (min) => `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`;
@@ -133,14 +178,14 @@ export function textProClauda(s, p) {
     `Produktivně celkem ${h(s.produktivni)} (předtím ${h(p.produktivni)}), průměr ${h(s.prumerProduktivni)} denně.`,
     `Ztracený čas ${h(s.ztraceno)} (předtím ${h(p.ztraceno)}): z toho YouTube a Instagram ${h(s.socialni)}, flákání zapsané ručně ${h(s.flakani)}. Reelsky odmítnuty ${s.reelsNe}×.`,
     `Plán: splněno ${s.hotovo} z ${s.planu} úkolů${s.splneno !== null ? ` (${Math.round(s.splneno * 100)} %)` : ''}, večerní plánování ${s.vecernichPlanu}× z ${s.dni}.`,
-    s.navyky.length ? `Každodenní aktivity: ${s.navyky.map((n) => `${n.nazev} ${n.splneno}/${n.dni} dní`).join(', ')}.` : '',
+    ...textNavyku(s, p),
     `Tréninky ${s.treninku}×, deník ${s.deniku}×${s.nalada ? `, průměrná nálada ${s.nalada.toFixed(1)} z 5` : ''}. Body ${s.body} (předtím ${p.body}).`,
     `Kategorie: ${s.kategorie.map((k) => `${k.nazev} ${h(k.min)}`).join(', ') || 'nic'}.`,
     s.mac.celkem ? `Mac (pomocník, ${s.mac.dni} dní): u počítače ${h(s.mac.celkem)}, nejvíc ${s.mac.aplikace.slice(0, 8).map((a) => `${a.nazev.replace(/^web: /, '')} ${h(a.min)}`).join(', ')}.` : '',
     `Projekty: ${s.projekty.map((x) => `${x.nazev} ${h(x.min)}`).join(', ') || 'nic'}.`,
     s.nejlepsiDenTydne ? `Nejproduktivnější den v týdnu: ${s.nejlepsiDenTydne.den}.` : '',
-    'Po dnech (produktivně / ztraceno v minutách / splněno z plánu):',
-    ...s.rada.map((x) => `- ${x.d}: ${Math.round(x.produktivni)} / ${Math.round(x.ztraceno)} / ${x.hotovo} z ${x.planu}`),
+    'Po dnech (produktivně / ztraceno v minutách / splněno z aktivit na den / splněno z každodenních):',
+    ...s.rada.map((x) => `- ${x.d} (${KRATKE_DNY[nazevDne(x.d)]}): ${Math.round(x.produktivni)} / ${Math.round(x.ztraceno)} / ${x.hotovo} z ${x.planu} / ${x.navyky.filter((n) => n.splneno).length} z ${x.navyky.length}`),
   ];
   return radky.filter(Boolean).join('\n');
 }

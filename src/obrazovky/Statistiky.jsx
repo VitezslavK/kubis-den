@@ -477,7 +477,7 @@ function Rozbor({ s, p, delka }) {
       </div>
       {!maKlic() && (
         <p class="male" style={{ margin: 0 }}>
-          Claude projde čísla za období, porovná je s minulým a navrhne 3 změny na další týden. Potřebuje API klíč, zadáš ho v <a href="#/nastaveni">Nastavení</a>.
+          Claude projde čísla za období včetně každodenních aktivit, porovná je s minulým a navrhne 3 změny na další týden. Potřebuje API klíč, zadáš ho v <a href="#/nastaveni">Nastavení</a>.
         </p>
       )}
       {chyba && (

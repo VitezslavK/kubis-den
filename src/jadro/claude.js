@@ -229,7 +229,8 @@ Dostaneš statistiky za období a za stejně dlouhé období před ním. Napiš 
 **Jak to šlo**: 2 až 3 věty, čísla porovnej s minulým obdobím.
 **Co funguje**: jedna konkrétní věc, kterou si udržet.
 **Kde utíká čas**: kde se nejvíc ztrácí (YouTube, Instagram, flákání, nesplněné úkoly) a kdy.
-**Na příště**: přesně 3 konkrétní změny na další týden. Smíš navrhnout i úpravu denních limitů YouTube a Instagramu nebo délky plánu, když to data ukazují.
+**Každodenní aktivity**: jen když nějaké jsou. Které držíš (série), které vypadávají a ve které dny. Když data ukazují, že aktivity s naplánovaným časem se plní líp, řekni to.
+**Na příště**: přesně 3 konkrétní změny na další týden. Smíš navrhnout i úpravu denních limitů YouTube a Instagramu, délky plánu nebo každodenní aktivity (jiný čas, kratší verze, dočasně ubrat, když jich je moc).
 Drž se dat, nic si nevymýšlej. Když je dat málo, řekni to a poraď, co začít zapisovat.`;
 
 export async function rozbor(statistiky, priTextu) {
