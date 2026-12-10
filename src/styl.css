@@ -1037,3 +1037,74 @@ textarea.vstup {
     height: 26px;
   }
 }
+
+/* Statistiky: každodenní aktivity */
+.navyky-stat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.navyky-stat-hlava {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.navyky-stat-nazev {
+  font-weight: 650;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  min-width: 0;
+}
+.navyky-stat-hodnota {
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.navyky-pas {
+  display: grid;
+  grid-template-columns: repeat(var(--dnu), 1fr);
+  gap: 4px;
+}
+.navyky-pas .navyky-bunka {
+  width: 100%;
+  height: 22px;
+  border-radius: 6px;
+}
+.navyky-pas.husty {
+  gap: 2px;
+}
+.navyky-pas.husty .navyky-bunka {
+  height: 18px;
+  border-radius: 3px;
+}
+.navyky-pas .navyky-bunka.ceka {
+  border-width: 1.5px;
+}
+.navyky-pas .navyky-bunka.vynechano {
+  background: var(--okraj);
+}
+.navyky-stat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+.navyky-stat-meta .zmena {
+  margin: 0;
+}
+.navyky-bunka.maly {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.navyky-bunka.vynechano.maly {
+  background: var(--okraj);
+}
+.navyky-bunka.ceka.maly {
+  border-width: 1.5px;
+}

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb, Laptop, Smartphone, Repeat } from 'lucide-preact';
+import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb, Laptop, Smartphone, Repeat, Flame } from 'lucide-preact';
 import { useKlic, useKlice } from '../jadro/uloziste.js';
 import { klicDne } from '../jadro/model.js';
 import { minuty, hezkyDen, nazevDne, dnes } from '../jadro/datum.js';
@@ -11,10 +11,11 @@ import { Tecka } from '../komponenty.jsx';
 function Zmena({ ted, predtim, mensiJeLepsi = false, jednotka = 'min' }) {
   if (!predtim && !ted) return null;
   const rozdil = ted - predtim;
-  const nic = Math.abs(rozdil) < (jednotka === 'min' ? 5 : 1);
+  const nic = Math.abs(rozdil) < (jednotka === 'min' ? 5 : jednotka === '%' ? 3 : 1);
   const dobre = nic ? null : mensiJeLepsi ? rozdil < 0 : rozdil > 0;
   const Ikona = nic ? Minus : rozdil > 0 ? ArrowUp : ArrowDown;
-  const text = nic ? 'stejně jako minule' : `o ${jednotka === 'min' ? minuty(Math.abs(rozdil)) : Math.abs(Math.round(rozdil)) + ' b'} ${rozdil > 0 ? 'víc' : 'míň'} než minule`;
+  const velikost = jednotka === 'min' ? minuty(Math.abs(rozdil)) : `${Math.abs(Math.round(rozdil))} ${jednotka === '%' ? '%' : 'b'}`;
+  const text = nic ? 'stejně jako minule' : `o ${velikost} ${rozdil > 0 ? 'víc' : 'míň'} než minule`;
   return (
     <div class={`zmena ${dobre === true ? 'dobre' : dobre === false ? 'spatne' : ''}`}>
       <Ikona size={14} aria-hidden="true" /> {text}
@@ -42,6 +43,19 @@ function Dlazdice({ s, p }) {
           {s.hotovo} z {s.planu} úkolů
         </div>
       </div>
+      {s.navykyPodil !== null && (
+        <div>
+          <div class="popisek">Každodenní aktivity</div>
+          <div class="hodnota">{Math.round(s.navykyPodil * 100)} %</div>
+          {p.navykyPodil !== null ? (
+            <Zmena ted={s.navykyPodil * 100} predtim={p.navykyPodil * 100} jednotka="%" />
+          ) : (
+            <div class="popisek cisla">
+              {s.navykySplneno} z {s.navykyDni} splněno
+            </div>
+          )}
+        </div>
+      )}
       <div>
         <div class="popisek">Body</div>
         <div class="hodnota">{s.body}</div>
@@ -73,6 +87,7 @@ function GrafDnu({ rada, delka }) {
   const vyskaNahoru = (maxNahoru / celkem) * 100;
   const prazdne = rada.every((x) => !x.produktivni && !x.ztraceno);
   const info = vybrany !== null ? rada[vybrany] : null;
+  const sNavyky = rada.some((x) => x.navyky.length);
   const popisOsy = (x, i) => (delka <= 7 ? nazevDne(x.d).slice(0, 2) : i % 5 === 0 || i === rada.length - 1 ? x.d.slice(8).replace(/^0/, '') + '.' : '');
 
   return (
@@ -132,6 +147,11 @@ function GrafDnu({ rada, delka }) {
                     plán {info.hotovo} z {info.planu}
                   </span>
                 )}
+                {info.navyky.length > 0 && (
+                  <span>
+                    každodenní {info.navyky.filter((n) => n.splneno).length} z {info.navyky.length}
+                  </span>
+                )}
               </>
             ) : (
               <span class="tlumene">Najeď nebo klepni na den pro podrobnosti.</span>
@@ -148,6 +168,7 @@ function GrafDnu({ rada, delka }) {
                   <th scope="col">Produktivně</th>
                   <th scope="col">Ztraceno</th>
                   <th scope="col">Plán</th>
+                  {sNavyky && <th scope="col">Každodenní</th>}
                 </tr>
               </thead>
               <tbody>
@@ -157,6 +178,7 @@ function GrafDnu({ rada, delka }) {
                     <td>{minuty(x.produktivni)}</td>
                     <td>{minuty(x.ztraceno)}</td>
                     <td>{x.planu ? `${x.hotovo}/${x.planu}` : ''}</td>
+                    {sNavyky && <td>{x.navyky.length ? `${x.navyky.filter((n) => n.splneno).length}/${x.navyky.length}` : ''}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -336,28 +358,119 @@ function Kategorie({ s }) {
   );
 }
 
-function Navyky({ s }) {
+const dnu = (n) => (n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní');
+const POPIS_STAVU = { hotovo: 'splněno', vynechano: 'nesplněno', ceka: 'dnes ještě zbývá', mimo: 'aktivita ještě nebyla' };
+
+function stavNavyku(x, id) {
+  const n = x.navyky.find((y) => y.id === id);
+  if (!n) return 'mimo';
+  if (n.splneno) return 'hotovo';
+  return x.d === dnes() ? 'ceka' : 'vynechano';
+}
+
+// Každá aktivita: podíl splnění, změna proti minulému období, pás dnů a série.
+function Navyky({ s, p }) {
   if (!s.navyky.length) return null;
+  const c = s.navykyCas;
   return (
     <section class="karta" aria-labelledby="navyky-stat-nadpis">
       <div class="karta-hlava">
         <h2 id="navyky-stat-nadpis">
           <Repeat size={20} aria-hidden="true" /> Každodenní aktivity
         </h2>
+        <span class="male tlumene cisla" aria-label={`splněno ${s.navykySplneno} z ${s.navykyDni}`}>
+          {s.navykySplneno} z {s.navykyDni}
+        </span>
       </div>
-      <ul class="pruhy">
-        {s.navyky.map((n) => (
-          <li>
-            <span class="pruhy-nazev">{n.nazev}</span>
-            <span class="pruhy-pruh" aria-hidden="true">
-              <span style={{ width: `${(n.splneno / n.dni) * 100}%`, background: 'var(--akcent)' }} />
-            </span>
-            <span class="pruhy-hodnota cisla">
-              {n.splneno}/{n.dni} <span class="tlumene">· {Math.round((n.splneno / n.dni) * 100)} %</span>
-            </span>
-          </li>
-        ))}
+      <ul class="navyky-stat">
+        {s.navyky.map((n) => {
+          const minule = p.navyky.find((x) => x.id === n.id);
+          const podil = n.splneno / n.dni;
+          const stavy = s.rada.map((x) => stavNavyku(x, n.id));
+          return (
+            <li>
+              <div class="navyky-stat-hlava">
+                <span class="navyky-stat-nazev">{n.nazev}</span>
+                <span class="cisla navyky-stat-hodnota">
+                  {Math.round(podil * 100)} % <span class="tlumene male">· {n.splneno} z {n.dni}</span>
+                </span>
+              </div>
+              <div
+                class={`navyky-pas ${s.rada.length > 14 ? 'husty' : ''}`}
+                style={{ '--dnu': s.rada.length }}
+                role="img"
+                aria-label={`${n.nazev}: ${s.rada
+                  .map((x, i) => (stavy[i] === 'mimo' ? null : `${hezkyDen(x.d)} ${POPIS_STAVU[stavy[i]]}`))
+                  .filter(Boolean)
+                  .join(', ')}`}
+              >
+                {s.rada.map((x, i) => (
+                  <span class={`navyky-bunka ${stavy[i]}`} title={`${hezkyDen(x.d)}: ${POPIS_STAVU[stavy[i]]}`} />
+                ))}
+              </div>
+              <div class="navyky-stat-meta male tlumene cisla">
+                {n.serieTed > 0 && (
+                  <span class="navyky-tyden-serie">
+                    <Flame size={13} aria-hidden="true" /> {n.serieTed} {dnu(n.serieTed)} v řadě
+                  </span>
+                )}
+                {n.nejdelsiSerie > 1 && <span>nejdelší série {n.nejdelsiSerie} {dnu(n.nejdelsiSerie)}</span>}
+                {minule && <Zmena ted={podil * 100} predtim={(minule.splneno / minule.dni) * 100} jednotka="%" />}
+              </div>
+            </li>
+          );
+        })}
       </ul>
+      <div class="legenda">
+        <span>
+          <span class="navyky-bunka hotovo maly" /> splněno
+        </span>
+        <span>
+          <span class="navyky-bunka vynechano maly" /> nesplněno
+        </span>
+        {s.rada.at(-1)?.d === dnes() && (
+          <span>
+            <span class="navyky-bunka ceka maly" /> dnes ještě zbývá
+          </span>
+        )}
+      </div>
+      {c.sCasem >= 3 && c.bezCasu >= 3 && (
+        <p class="napoveda" style={{ marginBottom: 0 }}>
+          S naplánovaným časem splněno {Math.round((c.sCasemSplneno / c.sCasem) * 100)} % ({c.sCasemSplneno} z {c.sCasem}), bez času {Math.round((c.bezCasuSplneno / c.bezCasu) * 100)} % ({c.bezCasuSplneno} z {c.bezCasu}).
+        </p>
+      )}
+      <details style={{ marginTop: 8 }}>
+        <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
+          Zobrazit jako tabulku
+        </summary>
+        <table class="serie male">
+          <thead>
+            <tr>
+              <th scope="col">Aktivita</th>
+              <th scope="col">Splněno</th>
+              <th scope="col">Minule</th>
+              <th scope="col">Série teď</th>
+              <th scope="col">Nejdelší</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.navyky.map((n) => {
+              const minule = p.navyky.find((x) => x.id === n.id);
+              return (
+                <tr>
+                  <th scope="row">{n.nazev}</th>
+                  <td>
+                    {n.splneno}/{n.dni}
+                  </td>
+                  <td>{minule ? `${minule.splneno}/${minule.dni}` : '–'}</td>
+                  <td>{n.serieTed}</td>
+                  <td>{n.nejdelsiSerie}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </details>
     </section>
   );
 }
@@ -417,10 +530,17 @@ function Projekty({ s }) {
   );
 }
 
+const V_DEN = { pondělí: 'v pondělí', úterý: 'v úterý', středa: 've středu', čtvrtek: 've čtvrtek', pátek: 'v pátek', sobota: 'v sobotu', neděle: 'v neděli' };
+
 function Postrehy({ s }) {
   const body = [];
   if (s.nejlepsiDen) body.push(`Nejlepší den: ${hezkyDen(s.nejlepsiDen.d).toLowerCase()}, produktivně ${minuty(s.nejlepsiDen.produktivni)}.`);
-  if (s.nejlepsiDenTydne) body.push(`Nejvíc toho uděláš v ${s.nejlepsiDenTydne.den.toLowerCase()} (průměrně ${minuty(s.nejlepsiDenTydne.prumer)}).`);
+  if (s.nejlepsiDenTydne) body.push(`Nejvíc toho uděláš ${V_DEN[s.nejlepsiDenTydne.den]} (průměrně ${minuty(s.nejlepsiDenTydne.prumer)}).`);
+  const nejlepsiNavyk = s.navyky.find((n) => n.dni >= 3);
+  const nejslabsiNavyk = [...s.navyky].reverse().find((n) => n.dni >= 3);
+  if (nejlepsiNavyk && nejslabsiNavyk && nejlepsiNavyk !== nejslabsiNavyk && nejlepsiNavyk.splneno / nejlepsiNavyk.dni > nejslabsiNavyk.splneno / nejslabsiNavyk.dni)
+    body.push(`Z každodenních aktivit ti nejlíp jde ${nejlepsiNavyk.nazev} (${nejlepsiNavyk.splneno} z ${nejlepsiNavyk.dni}), nejvíc vynecháváš ${nejslabsiNavyk.nazev} (${nejslabsiNavyk.splneno} z ${nejslabsiNavyk.dni}).`);
+  if (s.nejhorsiDenNavyku) body.push(`Každodenní aktivity nejčastěji vynecháváš ${V_DEN[s.nejhorsiDenNavyku.den]} (${s.nejhorsiDenNavyku.vynechano} z ${s.nejhorsiDenNavyku.dni}).`);
   if (s.socialni) body.push(`YouTube a Instagram dohromady ${minuty(s.socialni)}${s.reelsNe ? `, reelsky jsi odmítl ${s.reelsNe}×` : ''}.`);
   if (s.zapsanychDni < s.dni) body.push(`Čas zapsaný ${s.zapsanychDni} z ${s.dni} dní. Čím víc zapíšeš, tím přesnější čísla.`);
   if (!body.length) return null;
@@ -525,7 +645,7 @@ export function Statistiky() {
       <Dlazdice s={s} p={p} />
       <GrafDnu rada={s.rada} delka={delka} />
       <GrafTydnu />
-      <Navyky s={s} />
+      <Navyky s={s} p={p} />
       <Postrehy s={s} />
       <Kategorie s={s} />
       <NaMacu s={s} />

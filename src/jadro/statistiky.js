@@ -114,6 +114,26 @@ export function souhrn(dny) {
     z.serieTed = konecObdobi ? serieNavyku(z.id, konecObdobi) : 0;
   }
   const navyky = Object.values(navykyMapa).sort((a, b) => b.splneno / b.dni - a.splneno / a.dni);
+  const navykyDni = navyky.reduce((a, z) => a + z.dni, 0);
+  const navykySplneno = navyky.reduce((a, z) => a + z.splneno, 0);
+
+  // Ve kterém dni týdne se každodenní aktivity vynechávají nejčastěji (podíl, ne počet).
+  const vynechaniPodleDne = {};
+  for (const x of rada)
+    for (const n of x.navyky) {
+      if (x.d === dnes() && !n.splneno) continue;
+      const den = nazevDne(x.d);
+      const z = (vynechaniPodleDne[den] ||= { den, dni: 0, vynechano: 0, data: new Set() });
+      z.dni++;
+      z.data.add(x.d);
+      if (!n.splneno) z.vynechano++;
+    }
+  const nejhorsiDenNavyku =
+    Object.values(vynechaniPodleDne)
+      .filter((z) => z.data.size >= 2 && z.vynechano >= 2) // aspoň dva různé týdny, jinak to není vzorec
+      .sort((a, b) => b.vynechano / b.dni - a.vynechano / a.dni)[0] || null;
+  const sCasem = navyky.reduce((a, z) => a + z.sCasem, 0);
+  const sCasemSplneno = navyky.reduce((a, z) => a + z.sCasemSplneno, 0);
 
   const planu = soucet('planu');
   const nalady = rada.map((x) => x.nalada).filter(Boolean);
@@ -138,6 +158,11 @@ export function souhrn(dny) {
     reelsNe: soucet('reelsNe'),
     mac,
     navyky,
+    navykyDni,
+    navykySplneno,
+    navykyPodil: navykyDni ? navykySplneno / navykyDni : null,
+    nejhorsiDenNavyku,
+    navykyCas: { sCasem, sCasemSplneno, bezCasu: navykyDni - sCasem, bezCasuSplneno: navykySplneno - sCasemSplneno },
     kategorie: KATEGORIE.filter((k) => kategorie[k.id]).map((k) => ({ ...k, min: kategorie[k.id] })).sort((a, b) => b.min - a.min),
     projekty,
     nejlepsiDen: nejlepsiDen?.produktivni ? nejlepsiDen : null,
