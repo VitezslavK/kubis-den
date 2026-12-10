@@ -51,11 +51,20 @@ function SpravaAktivit({ zavrit }) {
   );
 }
 
-export function KazdodenniAktivity({ datum, jeDnes }) {
+const podleCasu = (d) => (a, b) => (d.navykyCas?.[a.id] || '99:99').localeCompare(d.navykyCas?.[b.id] || '99:99');
+
+// planovani = večerní plánování: místo odškrtávání se každé aktivitě nastaví čas.
+export function KazdodenniAktivity({ datum, jeDnes, planovani = false }) {
   useKlic('navyky', []);
   const d = useDen(datum);
   const [sprava, setSprava] = useState(false);
-  const navyky = navykyDne(datum);
+  const navyky = navykyDne(datum).sort(podleCasu(d));
+  const nastavCas = (nid, cas) =>
+    upravDen(datum, (x) => {
+      x.navykyCas = { ...(x.navykyCas || {}) };
+      if (cas) x.navykyCas[nid] = cas;
+      else delete x.navykyCas[nid];
+    });
   const hotovo = navyky.filter((n) => d.navyky?.[n.id]).length;
   const zmen = (nid, h) =>
     upravDen(datum, (x) => {
@@ -78,6 +87,30 @@ export function KazdodenniAktivity({ datum, jeDnes }) {
         <p class="male" style={{ margin: 0 }}>
           Aktivity, které chceš plnit každý den: Claude Akademie, gym, čtení, práce na webu. Nadefinuješ je jednou a každý den si je tu odškrtneš.
         </p>
+      ) : planovani ? (
+        <>
+          <p class="napoveda" style={{ marginTop: 0 }}>
+            Objeví se samy. Naplánuj si, kdy je uděláš{navyky.some((n) => n.min) ? `, dohromady zaberou ${minuty(navyky.reduce((a, n) => a + (n.min || 0), 0))}` : ''}.
+          </p>
+          <ul class="seznam">
+            {navyky.map((n) => (
+              <li key={n.id}>
+                <div class="roste">
+                  <div style={{ fontWeight: 600 }}>{n.nazev}</div>
+                  <div class="male tlumene radek cisla" style={{ gap: 6 }}>
+                    <Tecka kat={n.kat} />
+                    {KAT[n.kat]?.nazev}
+                    {n.min ? ` · ${minuty(n.min)}` : ''}
+                  </div>
+                </div>
+                <label class="pole" style={{ width: 120 }}>
+                  <span class="sr-only">Kdy: {n.nazev}</span>
+                  <input class="vstup cisla" type="time" value={d.navykyCas?.[n.id] || ''} onChange={(e) => nastavCas(n.id, e.target.value)} aria-label={`Kdy: ${n.nazev}`} />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <>
           <div class="sloupec" style={{ gap: 6, marginBottom: 4 }}>
@@ -92,6 +125,7 @@ export function KazdodenniAktivity({ datum, jeDnes }) {
             {navyky.map((n) => {
               const splneno = !!d.navyky?.[n.id];
               const serie = serieNavyku(n.id, datum);
+              const kdy = d.navykyCas?.[n.id];
               return (
                 <li key={n.id}>
                   <Zaskrtavatko hotovo={splneno} zmena={(h) => zmen(n.id, h)} popis={`Splněno: ${n.nazev}`} />
@@ -100,6 +134,7 @@ export function KazdodenniAktivity({ datum, jeDnes }) {
                       {n.nazev}
                     </div>
                     <div class="male tlumene radek cisla" style={{ gap: 6 }}>
+                      {kdy && <strong>{kdy}</strong>}
                       <Tecka kat={n.kat} />
                       {KAT[n.kat]?.nazev}
                       {n.min ? ` · ${minuty(n.min)}` : ''}

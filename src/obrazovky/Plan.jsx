@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Sparkles, Send, Wand2, ChevronLeft, ChevronRight, RotateCcw, WifiOff, KeyRound } from 'lucide-preact';
 import { useKlic, id } from '../jadro/uloziste.js';
-import { upravDen, KAT } from '../jadro/model.js';
+import { upravDen, KAT, navykyDne } from '../jadro/model.js';
 import { dnes, zitra, posun, dlouhyDen, hezkyDen, minuty } from '../jadro/datum.js';
 import { maKlic, kontext, odpovez, vytvorPlan } from '../jadro/claude.js';
 import { PlanSeznam, useDen } from './spolecne.jsx';
+import { KazdodenniAktivity } from './Aktivity.jsx';
 import { Panel, Tecka, oznam } from '../komponenty.jsx';
 
 function useOnline() {
@@ -62,7 +63,7 @@ function Rozhovor({ cilovyDen }) {
     setChyba('');
     setPrace(true);
     try {
-      setNavrh(await vytvorPlan(historie));
+      setNavrh(await vytvorPlan(historie, cilovyDen));
     } catch (e) {
       setChyba(e.message);
     } finally {
@@ -72,9 +73,13 @@ function Rozhovor({ cilovyDen }) {
 
   const pouzit = (nahradit) => {
     upravDen(cilovyDen, (d) => {
-      const nove = navrh.map((p) => ({ id: id(), text: p.text, cas: p.cas, kat: KAT[p.kat] ? p.kat : 'jine', min: Math.round(p.min) || 30, hotovo: false }));
+      const nove = navrh.polozky.map((p) => ({ id: id(), text: p.text, cas: p.cas, kat: KAT[p.kat] ? p.kat : 'jine', min: Math.round(p.min) || 30, hotovo: false }));
       d.plan = nahradit ? nove : [...d.plan, ...nove];
       d.planHotovVecer = true;
+      if (navrh.kazdodenni.length) {
+        d.navykyCas = { ...(d.navykyCas || {}) };
+        for (const k of navrh.kazdodenni) if (k.id && k.cas) d.navykyCas[k.id] = k.cas;
+      }
     });
     setNavrh(null);
     oznam('Plán uložen. Dobrou noc!');
@@ -158,8 +163,22 @@ function Rozhovor({ cilovyDen }) {
       </div>
       {navrh && (
         <Panel nadpis={`Plán na ${hezkyDen(cilovyDen).toLowerCase()}`} zavrit={() => setNavrh(null)}>
+          {navrh.kazdodenni.length > 0 && (
+            <>
+              <h3 class="male tlumene" style={{ margin: '0 0 4px' }}>Každý den</h3>
+              <ul class="seznam" style={{ marginBottom: 12 }}>
+                {navrh.kazdodenni.map((k) => (
+                  <li>
+                    <span class="cas-stitek">{k.cas || '—'}</span>
+                    <div class="roste">{k.nazev}</div>
+                  </li>
+                ))}
+              </ul>
+              <h3 class="male tlumene" style={{ margin: '0 0 4px' }}>Aktivity</h3>
+            </>
+          )}
           <ul class="seznam">
-            {navrh.map((p) => (
+            {navrh.polozky.map((p) => (
               <li>
                 <span class="cas-stitek">{p.cas || '—'}</span>
                 <div class="roste">
@@ -215,9 +234,11 @@ export function Plan({ parametry }) {
         <Rozhovor key={cil} cilovyDen={cil} />
       </section>
 
+      <KazdodenniAktivity datum={cil} planovani />
+
       <section class="karta" aria-labelledby="rucne-nadpis">
         <div class="karta-hlava">
-          <h2 id="rucne-nadpis">Plán na {hezkyDen(cil).toLowerCase()}</h2>
+          <h2 id="rucne-nadpis">Aktivity na {hezkyDen(cil).toLowerCase()}</h2>
           {d.planHotovVecer ? (
             <span class="stitek zeleny">hotovo</span>
           ) : (

@@ -30,7 +30,7 @@ const SYSTEM = `Jsi osobní kouč produktivity v aplikaci Kubis Den. Uživatel j
 Každý večer spolu plánujete další den. Postup:
 1. Krátce a upřímně shrň dnešek podle dat (co se povedlo, kolik času šlo na produktivní věci a kolik na flákání). Jednou větou pochval konkrétní věc.
 2. Zeptej se nejvýš na 2 až 3 věci, které k plánu potřebuješ a z dat je nevíš (pevné časy zítra, škola nebo práce, cesta vlakem, gym, energie).
-3. Až máš odpovědi, navrhni konkrétní plán s časy: pevné bloky, hluboká práce na webech nebo projektech, úloha z Claude Akademie, gym, jídlo, pauzy a večerní plánování ve 22:30. Čas ve vlaku využij na věci, které jdou na telefonu offline. Plán dělej realistický, s rezervou, a nepřeplňuj ho.
+3. Až máš odpovědi, navrhni konkrétní plán s časy. Každodenní aktivity z kontextu (ty se objevují samy každý den) v něm musí mít konkrétní čas. Dál: pevné bloky, hluboká práce na webech nebo projektech, úloha z Claude Akademie, gym, jídlo, pauzy a večerní plánování ve 22:30. Čas ve vlaku využij na věci, které jdou na telefonu offline. Plán dělej realistický, s rezervou, a nepřeplňuj ho.
 4. Když uživatel plán upravuje, uprav ho. Až bude spokojený, řekni mu, ať klepne na „Vytvořit plán“.
 
 Drž se dat z kontextu a nic si nevymýšlej. Když data chybí, zeptej se.`;
@@ -47,7 +47,7 @@ export function kontext(cilovyDen) {
 
   const navyky = navykyDne(dnesek);
   if (navyky.length) {
-    radky.push('\nKAŽDODENNÍ AKTIVITY (objevují se samy každý den, do plánu je nepřidávej, jen pro ně najdi čas):');
+    radky.push('\nKAŽDODENNÍ AKTIVITY DNES:');
     for (const n of navyky) radky.push(`- [${d.navyky?.[n.id] ? 'x' : ' '}] ${n.nazev}${n.min ? ` (${minuty(n.min)})` : ''}, v řadě ${serieNavyku(n.id, dnesek)} dní`);
   }
 
@@ -100,6 +100,11 @@ export function kontext(cilovyDen) {
   radky.push('\nNÁPADY NA VLAK: ' + vlak.napady.map((n) => n.text).join('; '));
 
   const zitrek = nactiDen(cilovyDen);
+  const navykyZitra = navykyDne(cilovyDen);
+  if (navykyZitra.length) {
+    radky.push('\nKAŽDODENNÍ AKTIVITY NA PLÁNOVANÝ DEN (objeví se samy, v plánu jim najdi čas):');
+    for (const n of navykyZitra) radky.push(`- ${n.nazev}${n.min ? ` (${minuty(n.min)})` : ''}${zitrek.navykyCas?.[n.id] ? `, už naplánováno na ${zitrek.navykyCas[n.id]}` : ''}`);
+  }
   if (zitrek.plan.length) {
     radky.push('\nUŽ ZAPSANÉ NA ZÍTŘEK:');
     for (const p of zitrek.plan) radky.push(`- ${p.cas ? p.cas + ' ' : ''}${p.text}`);
@@ -146,9 +151,9 @@ export async function odpovez(historie, priTextu, { system = SYSTEM, effort = 'l
   }
 }
 
-async function planSchema() {
+async function planSchema(nazvyNavyku) {
   const [{ z }, { betaZodOutputFormat }] = await Promise.all([import('zod'), import('@anthropic-ai/sdk/helpers/beta/zod')]);
-  const PlanSchema = z.object({
+  const tvar = {
     polozky: z.array(
       z.object({
         cas: z.string().describe('Začátek ve tvaru HH:MM, nebo prázdný řetězec, když nemá pevný čas'),
@@ -157,13 +162,25 @@ async function planSchema() {
         min: z.number().describe('Odhad délky v minutách'),
       })
     ),
-  });
-  return betaZodOutputFormat(PlanSchema);
+  };
+  if (nazvyNavyku.length) {
+    tvar.kazdodenni = z
+      .array(
+        z.object({
+          nazev: z.enum(nazvyNavyku),
+          cas: z.string().describe('Kdy ji udělá, ve tvaru HH:MM'),
+        })
+      )
+      .describe('Čas pro každou každodenní aktivitu. Tyhle aktivity nedávej do položek.');
+  }
+  return betaZodOutputFormat(z.object(tvar));
 }
 
-export async function vytvorPlan(historie) {
+export async function vytvorPlan(historie, cilovyDen) {
   try {
-    const format = await planSchema();
+    const navyky = navykyDne(cilovyDen);
+    const nazvy = [...new Set(navyky.map((n) => n.nazev))];
+    const format = await planSchema(nazvy);
     const odpoved = await (await klient()).beta.messages.parse({
       model: model(),
       max_tokens: 16000,
@@ -178,13 +195,19 @@ export async function vytvorPlan(historie) {
           content:
             'Převeď plán, na kterém jsme se domluvili, do seznamu položek seřazených podle času. Kategorie: ' +
             KATEGORIE.map((k) => `${k.id} = ${k.nazev}`).join(', ') +
-            '. Večerní plánování ve 22:30 přidej jako poslední položku.',
+            '. Večerní plánování ve 22:30 přidej jako poslední položku.' +
+            (nazvy.length ? ` Každodenní aktivity (${nazvy.join(', ')}) do položek nedávej, jejich časy patří do pole kazdodenni.` : ''),
         },
       ],
     });
     if (odpoved.stop_reason === 'refusal') throw new Error('Claude plán odmítl vytvořit.');
     if (!odpoved.parsed_output) throw new Error('Plán se nepodařilo přečíst. Zkus to znovu.');
-    return odpoved.parsed_output.polozky;
+    const vystup = odpoved.parsed_output;
+    const kazdodenni = (vystup.kazdodenni || [])
+      .map((k) => ({ ...k, id: navyky.find((n) => n.nazev === k.nazev)?.id }))
+      .filter((k) => k.id && /^\d{1,2}:\d{2}$/.test(k.cas))
+      .map((k) => ({ ...k, cas: k.cas.padStart(5, '0') }));
+    return { polozky: vystup.polozky, kazdodenni };
   } catch (e) {
     throw new Error(chybaText(e));
   }

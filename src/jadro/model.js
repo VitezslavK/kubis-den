@@ -23,6 +23,7 @@ export function prazdnyDen(datum) {
     datum,
     plan: [], // { id, text, kat, cas: 'HH:MM' | '', min, hotovo, projektId? }
     navyky: {}, // { [id každodenní aktivity]: true } = splněno
+    navykyCas: {}, // { [id každodenní aktivity]: 'HH:MM' } = kdy ji ten den udělám (z večerního plánování)
     planHotovVecer: false, // plán vznikl při večerním plánování
     zaznamy: [], // { id, kat, od, do, popis, vlak?, projektId? }
     jidlo: [], // { id, cas, co }
