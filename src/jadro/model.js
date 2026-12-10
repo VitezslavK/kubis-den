@@ -59,25 +59,53 @@ export function produktivniMin(den) {
   return PRODUKTIVNI.reduce((s, k) => s + (m[k] || 0), 0);
 }
 
-// Data ze zkratky „Kubis Hlídač“ na iPhonu (YouTube a Instagram).
-export function hlidac() {
-  const z = zaznam('hlidac:telefon');
-  return z ? { ...z.v, odeslano: z.odeslano } : null;
+// Data z hlídačů: zkratka „Kubis Hlídač“ na iPhonu a pomocník v liště Macu.
+export const ZDROJE = [
+  { klic: 'hlidac:telefon', nazev: 'iPhone' },
+  { klic: 'hlidac:mac', nazev: 'Mac' },
+];
+
+export function hlidac(klic = 'hlidac:telefon') {
+  const z = zaznam(klic);
+  return z && z.v ? { ...z.v, odeslano: z.odeslano } : null;
 }
 
 const cislo = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
 
-export function socialniDne(datum) {
-  const h = hlidac();
+function zdrojDne(klic, datum) {
+  const h = hlidac(klic);
   if (!h) return null;
+  const spolecne = { limitYT: cislo(h.limit_yt), limitIG: cislo(h.limit_ig), odeslano: h.odeslano };
   if (h.datum === datum) {
-    return { youtube: cislo(h.youtube), instagram: cislo(h.instagram), reelsNe: cislo(h.reels_ne), zpravy: cislo(h.zpravy), limitYT: cislo(h.limit_yt), limitIG: cislo(h.limit_ig), odeslano: h.odeslano };
+    return { ...spolecne, youtube: cislo(h.youtube), instagram: cislo(h.instagram), reelsNe: cislo(h.reels_ne), zpravy: cislo(h.zpravy), aplikace: h.aplikace || null, celkem: cislo(h.celkem) };
   }
   for (const radek of String(h.historie || '').split('\n')) {
     const [d, yt, ig, reels, zpr] = radek.split(';');
-    if (d === datum) return { youtube: cislo(yt), instagram: cislo(ig), reelsNe: cislo(reels), zpravy: cislo(zpr), limitYT: cislo(h.limit_yt), limitIG: cislo(h.limit_ig), odeslano: h.odeslano };
+    if (d === datum) return { ...spolecne, youtube: cislo(yt), instagram: cislo(ig), reelsNe: cislo(reels), zpravy: cislo(zpr), aplikace: null, celkem: 0 };
   }
   return null;
+}
+
+// Součet za všechna zařízení; v „casti“ je rozpis po zařízeních.
+export function socialniDne(datum) {
+  const casti = ZDROJE.map(({ klic, nazev }) => {
+    const s = zdrojDne(klic, datum);
+    return s && { ...s, nazev };
+  }).filter(Boolean);
+  if (!casti.length) return null;
+  const soucet = (p) => casti.reduce((a, c) => a + c[p], 0);
+  const mac = casti.find((c) => c.nazev === 'Mac');
+  return {
+    youtube: soucet('youtube'),
+    instagram: soucet('instagram'),
+    reelsNe: soucet('reelsNe'),
+    zpravy: soucet('zpravy'),
+    limitYT: Math.max(...casti.map((c) => c.limitYT)),
+    limitIG: Math.max(...casti.map((c) => c.limitIG)),
+    aplikace: mac?.aplikace || null,
+    celkemMac: mac?.celkem || 0,
+    casti,
+  };
 }
 
 // Body se počítají z dat, neukládají se, takže jsou na všech zařízeních stejné.

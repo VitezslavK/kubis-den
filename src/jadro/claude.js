@@ -54,7 +54,11 @@ export function kontext(cilovyDen) {
   for (const z of d.zaznamy) radky.push(`- ${cas(z.od)}–${cas(z.do)} ${KAT[z.kat]?.nazev}${z.popis ? ': ' + z.popis : ''}${z.vlak ? ' (ve vlaku)' : ''}`);
 
   const soc = socialniDne(dnesek);
-  if (soc) radky.push(`\nTELEFON DNES (hlídač): YouTube ${minuty(soc.youtube)}${soc.limitYT ? ' z limitu ' + minuty(soc.limitYT) : ''}, Instagram ${minuty(soc.instagram)}, reelsky odmítnuty ${soc.reelsNe}×, Instagram jen na zprávy ${soc.zpravy}×.`);
+  if (soc) radky.push(`\nYOUTUBE A INSTAGRAM DNES (iPhone + Mac): YouTube ${minuty(soc.youtube)}${soc.limitYT ? ' z limitu ' + minuty(soc.limitYT) : ''}, Instagram ${minuty(soc.instagram)}, reelsky odmítnuty ${soc.reelsNe}×, Instagram jen na zprávy ${soc.zpravy}×.`);
+  if (soc?.aplikace) {
+    const top = Object.entries(soc.aplikace).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, m]) => `${k.replace(/^web: /, '')} ${minuty(m)}`);
+    radky.push(`MAC DNES: u počítače ${minuty(soc.celkemMac)}, nejvíc: ${top.join(', ')}.`);
+  }
 
   if (d.jidlo.length) {
     radky.push('\nJÍDLO:');

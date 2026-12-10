@@ -96,6 +96,7 @@ function Pruh({ nazev, min, limit }) {
 
 function SocialniSite({ datum }) {
   useKlic('hlidac:telefon', null);
+  useKlic('hlidac:mac', null);
   const s = socialniDne(datum);
   if (!s) return null;
   return (
@@ -110,11 +111,26 @@ function SocialniSite({ datum }) {
         <Pruh nazev="YouTube" min={s.youtube} limit={s.limitYT} />
         <Pruh nazev="Instagram" min={s.instagram} limit={s.limitIG} />
       </div>
-      {s.odeslano && (
-        <p class="napoveda" style={{ marginBottom: 0 }}>
-          Z iPhonu, odesláno {new Date(s.odeslano).toLocaleString('cs-CZ', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.
-        </p>
+      {s.aplikace && Object.keys(s.aplikace).length > 0 && (
+        <details class="male" style={{ marginTop: 12 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Na Macu celkem {minuty(s.celkemMac)}, nejvíc času</summary>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+            {Object.entries(s.aplikace)
+              .sort((x, y) => y[1] - x[1])
+              .slice(0, 8)
+              .map(([k, m]) => (
+                <li>
+                  {k.replace(/^web: /, 'Safari · ')} <span class="tlumene cisla">{minuty(m)}</span>
+                </li>
+              ))}
+          </ul>
+        </details>
       )}
+      <p class="napoveda" style={{ marginBottom: 0 }}>
+        {s.casti
+          .map((c) => `${c.nazev} ${minuty(c.youtube + c.instagram)}${c.odeslano ? `, odesláno ${new Date(c.odeslano).toLocaleString('cs-CZ', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}`)
+          .join(' · ')}
+      </p>
     </section>
   );
 }

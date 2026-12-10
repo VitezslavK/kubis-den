@@ -161,7 +161,7 @@ function Odmeny() {
 
 export function Prehled() {
   const dny = poslednichDni(7);
-  useKlice([...dny.map(klicDne), klicDne(posun(dnes(), 1)), 'odmeny', 'hlidac:telefon']);
+  useKlice([...dny.map(klicDne), klicDne(posun(dnes(), 1)), 'odmeny', 'hlidac:telefon', 'hlidac:mac']);
   const body = celkemBodu();
   let prod = 0;
   let flak = 0;

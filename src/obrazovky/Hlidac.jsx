@@ -1,6 +1,6 @@
-import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed } from 'lucide-preact';
+import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed, Laptop } from 'lucide-preact';
 import { useKlic } from '../jadro/uloziste.js';
-import { hlidac } from '../jadro/model.js';
+import { hlidac, ZDROJE } from '../jadro/model.js';
 import { nastaveno } from '../jadro/sync.js';
 
 const ZKRATKY = [
@@ -15,14 +15,32 @@ const AUTOMATIZACE = [
   ['Instagram', 'Je zavřena', 'ig-stop'],
 ];
 
+const CEKA = {
+  'hlidac:telefon': 'Z iPhonu zatím nic nepřišlo. Data se posílají večer zkratkou Kubis Večer.',
+  'hlidac:mac': 'Z Macu zatím nic nepřišlo. Pomocník v liště posílá data každých 10 minut, jakmile mu nastavíš GitHub token.',
+};
+
+function StavZdroje({ klic, nazev }) {
+  useKlic(klic, null);
+  const h = hlidac(klic);
+  return (
+    <p class="radek male" style={{ margin: 0, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+      {h ? (
+        <CircleCheck size={18} aria-hidden="true" style={{ color: 'var(--akcent)', flexShrink: 0 }} />
+      ) : (
+        <CircleDashed size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+      )}
+      <span>{h ? `${nazev}: data dorazila ${h.odeslano ? new Date(h.odeslano).toLocaleString('cs-CZ') : ''}.` : CEKA[klic]}</span>
+    </p>
+  );
+}
+
 export function Hlidac() {
-  useKlic('hlidac:telefon', null);
-  const h = hlidac();
   return (
     <>
       <header class="hlavicka">
         <div>
-          <div class="rukopis podnadpis">YouTube a Instagram na iPhonu</div>
+          <div class="rukopis podnadpis">YouTube a Instagram na iPhonu i Macu</div>
           <h1>Hlídač</h1>
         </div>
       </header>
@@ -33,17 +51,12 @@ export function Hlidac() {
             <ShieldCheck size={20} aria-hidden="true" /> Stav
           </h2>
         </div>
-        {h ? (
-          <p class="radek male" style={{ margin: 0, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-            <CircleCheck size={18} aria-hidden="true" style={{ color: 'var(--akcent)', flexShrink: 0 }} />
-            <span>Data z iPhonu dorazila {h.odeslano ? new Date(h.odeslano).toLocaleString('cs-CZ') : ''}.</span>
-          </p>
-        ) : (
-          <p class="radek male" style={{ margin: 0, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-            <CircleDashed size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
-            <span>Z iPhonu zatím nic nepřišlo. Data se posílají večer zkratkou Kubis Večer{nastaveno() ? '' : ' a aplikace potřebuje zapnutou synchronizaci v Nastavení'}.</span>
-          </p>
-        )}
+        <div class="sloupec">
+          {ZDROJE.map((z) => (
+            <StavZdroje {...z} />
+          ))}
+          {!nastaveno() && <p class="napoveda" style={{ margin: 0 }}>Aby data dorazila sem, zapni synchronizaci v Nastavení.</p>}
+        </div>
       </section>
 
       <section class="karta" aria-labelledby="h-zkratky">
@@ -118,6 +131,21 @@ export function Hlidac() {
           Automatizace → + → Denní doba → 22:30, Denně, <strong>Spustit okamžitě</strong> → akce Spustit zkratku → Kubis Večer. Večer pak přijde
           upozornění a čas z telefonu se objeví v aplikaci. Kubis Večer můžeš spustit i ručně, když chceš data poslat dřív.
         </p>
+      </section>
+
+      <section class="karta" aria-labelledby="h-mac">
+        <div class="karta-hlava">
+          <h2 id="h-mac">
+            <Laptop size={20} aria-hidden="true" /> Pomocník na Macu
+          </h2>
+        </div>
+        <ul class="male" style={{ margin: 0, paddingLeft: 20 }}>
+          <li>V horní liště jsou přesýpací hodiny s údajem „YT 12/30“: minuty na YouTube z denního limitu.</li>
+          <li>Měří čas v aplikacích a na webech v Safari, jen když u Macu opravdu jsi. U YouTube a Instagramu počítá i video bez pohybu myši.</li>
+          <li>Po limitu přesměruje YouTube a Instagram na Kubis Den, reelsky rovnou na zprávy. Ve 22:30 vyskočí budíček na plánování.</li>
+          <li>Při prvním YouTube se macOS zeptá, jestli smí ovládat Safari. Dej Povolit, jinak weby nepozná.</li>
+          <li>V menu nastav GitHub token (stejný jako tady v Nastavení), limity a Spouštět po přihlášení.</li>
+        </ul>
       </section>
     </>
   );
