@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
-import { Gift, Plus, Flame, Trophy, ChartColumn, ChevronRight, Smartphone } from 'lucide-preact';
+import { Gift, Plus, Flame, Trophy, ChartColumn, ChevronRight, Smartphone, Repeat, Check, X } from 'lucide-preact';
 import { useKlic, useKlice, id } from '../jadro/uloziste.js';
-import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY, socialniDne } from '../jadro/model.js';
+import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY, socialniDne, navykyDne, serieNavyku } from '../jadro/model.js';
 import { poslednichDni, posun, dnes, nazevDne, minuty, hezkyDen } from '../jadro/datum.js';
 import { Tecka, Smazat, Panel, oznam } from '../komponenty.jsx';
 
@@ -197,6 +197,108 @@ function GrafSocialni() {
   );
 }
 
+// Každodenní aktivity za posledních 7 dní: řádek = aktivita, sloupec = den.
+// Dnešek, který ještě není splněný, se nepočítá jako vynechaný.
+function tydenNavyku(dny) {
+  const vsechny = [];
+  const bunky = {};
+  let splneno = 0;
+  let celkem = 0;
+  for (const d of dny) {
+    const den = nactiDen(d);
+    for (const n of navykyDne(d)) {
+      if (!vsechny.some((x) => x.id === n.id)) vsechny.push(n);
+      const hotovo = !!den.navyky?.[n.id];
+      const stav = hotovo ? 'hotovo' : d === dnes() ? 'ceka' : 'vynechano';
+      bunky[`${n.id}|${d}`] = stav;
+      if (hotovo) splneno++;
+      if (stav !== 'ceka') celkem++;
+    }
+  }
+  return { navyky: vsechny, bunky, splneno, celkem };
+}
+
+const POPIS_STAVU = { hotovo: 'splněno', vynechano: 'nesplněno', ceka: 'dnes ještě zbývá' };
+
+function NavykyTyden({ dny, t }) {
+  if (!t.navyky.length) {
+    return (
+      <section class="karta" aria-labelledby="navyky-tyden-nadpis">
+        <div class="karta-hlava">
+          <h2 id="navyky-tyden-nadpis">
+            <Repeat size={20} aria-hidden="true" /> Každodenní aktivity
+          </h2>
+        </div>
+        <p class="prazdne">
+          Zatím žádné. Přidej si je na obrazovce <a href="#/dnes">Dnes</a>.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section class="karta" aria-labelledby="navyky-tyden-nadpis">
+      <div class="karta-hlava">
+        <h2 id="navyky-tyden-nadpis">
+          <Repeat size={20} aria-hidden="true" /> Každodenní aktivity
+        </h2>
+        <span class="male tlumene cisla">
+          {t.splneno} z {t.celkem}
+        </span>
+      </div>
+      <table class="navyky-tyden">
+        <caption class="sr-only">Splnění každodenních aktivit za posledních 7 dní</caption>
+        <thead>
+          <tr>
+            <th scope="col">
+              <span class="sr-only">Aktivita</span>
+            </th>
+            {dny.map((d) => (
+              <th scope="col" class={d === dnes() ? 'dnes' : ''}>
+                <abbr title={hezkyDen(d)}>{nazevDne(d).slice(0, 2)}</abbr>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {t.navyky.map((n) => {
+            const s = serieNavyku(n.id);
+            return (
+              <tr>
+                <th scope="row">
+                  <span class="navyky-tyden-nazev">{n.nazev}</span>
+                  {s > 0 && (
+                    <span class="male tlumene cisla navyky-tyden-serie">
+                      <Flame size={13} aria-hidden="true" /> {s} {s === 1 ? 'den' : s < 5 ? 'dny' : 'dní'} v řadě
+                    </span>
+                  )}
+                </th>
+                {dny.map((d) => {
+                  const stav = t.bunky[`${n.id}|${d}`];
+                  return (
+                    <td>
+                      {stav ? (
+                        <span class={`navyky-bunka ${stav}`} title={`${hezkyDen(d)}: ${POPIS_STAVU[stav]}`}>
+                          {stav === 'hotovo' && <Check size={16} strokeWidth={3} aria-hidden="true" />}
+                          {stav === 'vynechano' && <X size={14} aria-hidden="true" />}
+                          <span class="sr-only">{POPIS_STAVU[stav]}</span>
+                        </span>
+                      ) : (
+                        <span class="navyky-bunka mimo" title={`${hezkyDen(d)}: aktivita ještě nebyla`}>
+                          <span class="sr-only">aktivita ještě nebyla</span>
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function Odmeny() {
   const [odmeny, setOdmeny] = useKlic('odmeny', VYCHOZI_ODMENY);
   const [novaPanel, setNovaPanel] = useState(false);
@@ -290,6 +392,7 @@ export function Prehled() {
   const dny = poslednichDni(7);
   useKlice([...dny.map(klicDne), klicDne(posun(dnes(), 1)), 'odmeny', 'hlidac:telefon', 'hlidac:mac', 'navyky']);
   const body = celkemBodu();
+  const navykyT = tydenNavyku(dny);
   let prod = 0;
   let flak = 0;
   let bodyTyden = 0;
@@ -337,6 +440,17 @@ export function Prehled() {
           </div>
           <div class="hodnota">{bodyTyden}</div>
         </div>
+        {navykyT.celkem > 0 && (
+          <div>
+            <div class="popisek radek" style={{ gap: 4 }}>
+              <Repeat size={14} aria-hidden="true" /> Každodenní za týden
+            </div>
+            <div class="hodnota">{Math.round((navykyT.splneno / navykyT.celkem) * 100)} %</div>
+            <div class="popisek">
+              {navykyT.splneno} z {navykyT.celkem} splněno
+            </div>
+          </div>
+        )}
         <div>
           <div class="popisek radek" style={{ gap: 4 }}>
             <Flame size={14} aria-hidden="true" /> Série plánů
@@ -344,6 +458,7 @@ export function Prehled() {
           <div class="hodnota">{serie()} dní</div>
         </div>
       </div>
+      <NavykyTyden dny={dny} t={navykyT} />
       <Tyden dny={dny} />
       <GrafSocialni />
       <a class="dlazdice-odkaz" href="#/statistiky">

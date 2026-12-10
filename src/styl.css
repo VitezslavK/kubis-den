@@ -954,3 +954,86 @@ textarea.vstup {
     transition: none !important;
   }
 }
+
+/* Přehled: každodenní aktivity za 7 dní */
+.navyky-tyden {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+  table-layout: fixed;
+}
+.navyky-tyden thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-align: center;
+  padding: 0 0 2px;
+  width: 34px;
+}
+.navyky-tyden thead th:first-child {
+  width: auto;
+}
+.navyky-tyden thead th.dnes {
+  color: var(--text);
+  font-weight: 800;
+}
+.navyky-tyden abbr {
+  text-decoration: none;
+}
+.navyky-tyden tbody th {
+  text-align: left;
+  font-weight: 650;
+  padding-right: 8px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.navyky-tyden-nazev {
+  display: block;
+  line-height: 1.3;
+}
+.navyky-tyden-serie {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 500;
+  color: var(--primarni);
+}
+.navyky-tyden td {
+  text-align: center;
+  padding: 0;
+}
+.navyky-bunka {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  vertical-align: middle;
+}
+.navyky-bunka.hotovo {
+  background: var(--akcent);
+  color: var(--povrch);
+}
+.navyky-bunka.vynechano {
+  background: var(--povrch-2);
+  color: var(--text-2);
+}
+.navyky-bunka.ceka {
+  border: 2px dashed var(--primarni);
+}
+.navyky-bunka.mimo {
+  background: transparent;
+}
+@media (max-width: 480px) {
+  .navyky-tyden thead th {
+    width: 30px;
+  }
+  .navyky-tyden tbody th {
+    font-size: 15px;
+  }
+  .navyky-bunka {
+    width: 26px;
+    height: 26px;
+  }
+}
