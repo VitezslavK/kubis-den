@@ -30,6 +30,8 @@
   --k-jine: #78716c;
   --graf-produktivni: #2563eb;
   --graf-ztraceno: #c2410c;
+  --graf-youtube: #c2410c;
+  --graf-instagram: #7c3aed;
   --rychle: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
 }
@@ -39,6 +41,8 @@
     --bg: #161412;
     --graf-produktivni: #3b82f6;
     --graf-ztraceno: #ea580c;
+    --graf-youtube: #ea580c;
+    --graf-instagram: #8b5cf6;
     --povrch: #221f1c;
     --povrch-2: #2b2723;
     --text: #fafaf9;
@@ -841,6 +845,48 @@ textarea.vstup {
 }
 .zrcadlo-dolu > span {
   border-radius: 0 0 4px 4px;
+}
+.sloupky {
+  display: grid;
+  grid-template-columns: repeat(var(--sloupcu), 1fr);
+  gap: 2px;
+  height: 160px;
+  border-bottom: 1px solid var(--text-2);
+}
+.sloupky-den {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+  min-width: 0;
+  touch-action: manipulation;
+}
+.sloupky-den.vybrany,
+.sloupky-den:hover {
+  background: var(--povrch-2);
+}
+.sloupky-den:focus-visible {
+  outline: 2px solid var(--primarni);
+  outline-offset: 1px;
+}
+.sloupky-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: min(100%, 22px);
+}
+.sloupky-stack > span {
+  display: block;
+  flex-basis: 0;
+  min-height: 2px;
+}
+.sloupky-stack > span:last-child {
+  border-radius: 4px 4px 0 0;
 }
 .graf-info {
   display: flex;

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Gift, Plus, Flame, Trophy, ChartColumn, ChevronRight } from 'lucide-preact';
+import { Gift, Plus, Flame, Trophy, ChartColumn, ChevronRight, Smartphone } from 'lucide-preact';
 import { useKlic, useKlice, id } from '../jadro/uloziste.js';
 import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY, socialniDne } from '../jadro/model.js';
 import { poslednichDni, posun, dnes, nazevDne, minuty, hezkyDen } from '../jadro/datum.js';
@@ -59,6 +59,133 @@ function Tyden({ dny }) {
                     {pouzite.map((k) => (
                       <td>{x.m[k.id] ? Math.round(x.m[k.id]) : ''}</td>
                     ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+// YouTube a Instagram po dnech za 30 dní: skládané sloupce, data z hlídačů na iPhonu a Macu.
+function GrafSocialni() {
+  useKlice(['hlidac:telefon', 'hlidac:mac']);
+  const [vybrany, setVybrany] = useState(null);
+  const data = poslednichDni(30).map((d) => {
+    const s = socialniDne(d);
+    const yt = s?.youtube || 0;
+    const ig = s?.instagram || 0;
+    const nadLimitem = !!s && ((s.limitYT && yt >= s.limitYT) || (s.limitIG && ig >= s.limitIG));
+    return { d, yt, ig, s, nadLimitem };
+  });
+  const sDaty = data.filter((x) => x.s);
+  const max = Math.max(30, ...data.map((x) => x.yt + x.ig));
+  const celkem = data.reduce((a, x) => a + x.yt + x.ig, 0);
+  const nadLimitem = data.filter((x) => x.nadLimitem).length;
+  const info = vybrany !== null ? data[vybrany] : null;
+
+  return (
+    <section class="karta" aria-labelledby="soc30-nadpis">
+      <div class="karta-hlava">
+        <h2 id="soc30-nadpis">
+          <Smartphone size={20} aria-hidden="true" /> YouTube a Instagram za 30 dní
+        </h2>
+      </div>
+      {!sDaty.length ? (
+        <p class="prazdne">
+          Zatím žádná data. Nastav hlídač na iPhonu a pomocníka na Macu ve <a href="#/hlidac">Více → Hlídač</a>.
+        </p>
+      ) : (
+        <>
+          <p class="male" style={{ marginTop: 0 }}>
+            Celkem <strong>{minuty(celkem)}</strong>, průměrně <strong>{minuty(celkem / sDaty.length)}</strong> za den s daty
+            {nadLimitem > 0 ? (
+              <>
+                , limit překročen <strong>{nadLimitem}×</strong>
+              </>
+            ) : (
+              ', limit ani jednou nepřekročen'
+            )}
+            .
+          </p>
+          <div class="legenda" style={{ marginTop: 0, marginBottom: 12 }}>
+            <span>
+              <span class="znacka" style={{ background: 'var(--graf-youtube)' }} /> YouTube
+            </span>
+            <span>
+              <span class="znacka" style={{ background: 'var(--graf-instagram)' }} /> Instagram
+            </span>
+          </div>
+          <div class="sloupky" style={{ '--sloupcu': data.length }} onMouseLeave={() => setVybrany(null)}>
+            {data.map((x, i) => (
+              <button
+                type="button"
+                class={`sloupky-den ${vybrany === i ? 'vybrany' : ''}`}
+                aria-label={`${hezkyDen(x.d)}: YouTube ${minuty(x.yt)}, Instagram ${minuty(x.ig)}${x.nadLimitem ? ', nad limitem' : ''}`}
+                onMouseEnter={() => setVybrany(i)}
+                onFocus={() => setVybrany(i)}
+                onClick={() => setVybrany(i)}
+              >
+                <span class="sloupky-stack" style={{ height: `${((x.yt + x.ig) / max) * 100}%` }}>
+                  {x.yt > 0 && <span style={{ flexGrow: x.yt, background: 'var(--graf-youtube)' }} />}
+                  {x.ig > 0 && <span style={{ flexGrow: x.ig, background: 'var(--graf-instagram)' }} />}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div class="osa" aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${data.length}, 1fr)`, gap: '2px' }}>
+            {data.map((x, i) => (
+              <span>{i % 5 === 0 || i === data.length - 1 ? x.d.slice(8).replace(/^0/, '') + '.' : ''}</span>
+            ))}
+          </div>
+          <div class="graf-info" aria-live="polite">
+            {info ? (
+              <>
+                <strong>{hezkyDen(info.d)}</strong>
+                {info.s ? (
+                  <>
+                    <span>
+                      <span class="znacka" style={{ background: 'var(--graf-youtube)' }} /> YouTube {minuty(info.yt)}
+                      {info.s.limitYT ? ` z ${minuty(info.s.limitYT)}` : ''}
+                    </span>
+                    <span>
+                      <span class="znacka" style={{ background: 'var(--graf-instagram)' }} /> Instagram {minuty(info.ig)}
+                      {info.s.limitIG ? ` z ${minuty(info.s.limitIG)}` : ''}
+                    </span>
+                    {info.s.reelsNe > 0 && <span>reelsky ne {info.s.reelsNe}×</span>}
+                    {info.nadLimitem && <strong style={{ color: 'var(--nebezpeci)' }}>nad limitem</strong>}
+                  </>
+                ) : (
+                  <span class="tlumene">bez dat z hlídačů</span>
+                )}
+              </>
+            ) : (
+              <span class="tlumene">Najeď nebo klepni na den pro podrobnosti.</span>
+            )}
+          </div>
+          <details style={{ marginTop: 8 }}>
+            <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
+              Zobrazit jako tabulku
+            </summary>
+            <table class="serie male">
+              <thead>
+                <tr>
+                  <th scope="col">Den</th>
+                  <th scope="col">YouTube</th>
+                  <th scope="col">Instagram</th>
+                  <th scope="col">Limit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sDaty.map((x) => (
+                  <tr>
+                    <th scope="row">{hezkyDen(x.d)}</th>
+                    <td>{minuty(x.yt)}</td>
+                    <td>{minuty(x.ig)}</td>
+                    <td>{x.nadLimitem ? 'překročen' : 'v pořádku'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -218,6 +345,7 @@ export function Prehled() {
         </div>
       </div>
       <Tyden dny={dny} />
+      <GrafSocialni />
       <a class="dlazdice-odkaz" href="#/statistiky">
         <span class="ikona-kruh">
           <ChartColumn size={22} />
