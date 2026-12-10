@@ -1,0 +1,337 @@
+import { useState } from 'preact/hooks';
+import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb } from 'lucide-preact';
+import { useKlic, useKlice } from '../jadro/uloziste.js';
+import { klicDne } from '../jadro/model.js';
+import { minuty, hezkyDen, nazevDne, dnes } from '../jadro/datum.js';
+import { souhrn, obdobi, textProClauda } from '../jadro/statistiky.js';
+import { maKlic, rozbor } from '../jadro/claude.js';
+import { Tecka } from '../komponenty.jsx';
+
+// Šipka změny proti minulému období. U „ztraceného času“ je pokles dobrá zpráva.
+function Zmena({ ted, predtim, mensiJeLepsi = false, jednotka = 'min' }) {
+  if (!predtim && !ted) return null;
+  const rozdil = ted - predtim;
+  const nic = Math.abs(rozdil) < (jednotka === 'min' ? 5 : 1);
+  const dobre = nic ? null : mensiJeLepsi ? rozdil < 0 : rozdil > 0;
+  const Ikona = nic ? Minus : rozdil > 0 ? ArrowUp : ArrowDown;
+  const text = nic ? 'stejně jako minule' : `o ${jednotka === 'min' ? minuty(Math.abs(rozdil)) : Math.abs(Math.round(rozdil)) + ' b'} ${rozdil > 0 ? 'víc' : 'míň'} než minule`;
+  return (
+    <div class={`zmena ${dobre === true ? 'dobre' : dobre === false ? 'spatne' : ''}`}>
+      <Ikona size={14} aria-hidden="true" /> {text}
+    </div>
+  );
+}
+
+function Dlazdice({ s, p }) {
+  return (
+    <div class="dlazdice">
+      <div>
+        <div class="popisek">Produktivně za den</div>
+        <div class="hodnota">{minuty(s.prumerProduktivni)}</div>
+        <Zmena ted={s.prumerProduktivni} predtim={p.prumerProduktivni} />
+      </div>
+      <div>
+        <div class="popisek">Ztracený čas za den</div>
+        <div class="hodnota">{minuty(s.prumerZtraceno)}</div>
+        <Zmena ted={s.prumerZtraceno} predtim={p.prumerZtraceno} mensiJeLepsi />
+      </div>
+      <div>
+        <div class="popisek">Splněno z plánu</div>
+        <div class="hodnota">{s.splneno === null ? '–' : `${Math.round(s.splneno * 100)} %`}</div>
+        <div class="popisek cisla">
+          {s.hotovo} z {s.planu} úkolů
+        </div>
+      </div>
+      <div>
+        <div class="popisek">Body</div>
+        <div class="hodnota">{s.body}</div>
+        <Zmena ted={s.body} predtim={p.body} jednotka="b" />
+      </div>
+      <div>
+        <div class="popisek">Večerní plánování</div>
+        <div class="hodnota">
+          {s.vecernichPlanu}× <span class="popisek">z {s.dni}</span>
+        </div>
+      </div>
+      <div>
+        <div class="popisek">Tréninky · deník</div>
+        <div class="hodnota">
+          {s.treninku}× · {s.deniku}×
+        </div>
+        {s.nalada && <div class="popisek">nálada průměrně {s.nalada.toFixed(1).replace('.', ',')} z 5</div>}
+      </div>
+    </div>
+  );
+}
+
+// Zrcadlový sloupcový graf: produktivní čas nahoru, ztracený dolů, jedna osa minut.
+function GrafDnu({ rada, delka }) {
+  const [vybrany, setVybrany] = useState(null);
+  const maxNahoru = Math.max(60, ...rada.map((x) => x.produktivni));
+  const maxDolu = Math.max(30, ...rada.map((x) => x.ztraceno));
+  const celkem = maxNahoru + maxDolu;
+  const vyskaNahoru = (maxNahoru / celkem) * 100;
+  const prazdne = rada.every((x) => !x.produktivni && !x.ztraceno);
+  const info = vybrany !== null ? rada[vybrany] : null;
+  const popisOsy = (x, i) => (delka <= 7 ? nazevDne(x.d).slice(0, 2) : i % 5 === 0 || i === rada.length - 1 ? x.d.slice(8).replace(/^0/, '') + '.' : '');
+
+  return (
+    <section class="karta" aria-labelledby="graf-nadpis">
+      <div class="karta-hlava">
+        <h2 id="graf-nadpis">Produktivně a ztracený čas po dnech</h2>
+      </div>
+      <div class="legenda" style={{ marginTop: 0, marginBottom: 12 }}>
+        <span>
+          <span class="znacka" style={{ background: 'var(--graf-produktivni)' }} /> Produktivně (nahoru)
+        </span>
+        <span>
+          <span class="znacka" style={{ background: 'var(--graf-ztraceno)' }} /> Ztraceno: flákání, YouTube, Instagram (dolů)
+        </span>
+      </div>
+      {prazdne ? (
+        <p class="prazdne">Za tohle období zatím nic není. Zapisuj čas v „Teď dělám“ a data z hlídačů se přidají sama.</p>
+      ) : (
+        <>
+          <div class="zrcadlo" style={{ '--sloupcu': rada.length, '--nula': `${vyskaNahoru}%` }} onMouseLeave={() => setVybrany(null)}>
+            {rada.map((x, i) => (
+              <button
+                type="button"
+                class={`zrcadlo-den ${vybrany === i ? 'vybrany' : ''}`}
+                aria-label={`${hezkyDen(x.d)}: produktivně ${minuty(x.produktivni)}, ztraceno ${minuty(x.ztraceno)}`}
+                onMouseEnter={() => setVybrany(i)}
+                onFocus={() => setVybrany(i)}
+                onClick={() => setVybrany(i)}
+              >
+                <span class="zrcadlo-nahoru" style={{ height: `${vyskaNahoru}%` }}>
+                  {x.produktivni > 0 && <span style={{ height: `${(x.produktivni / maxNahoru) * 100}%`, background: 'var(--graf-produktivni)' }} />}
+                </span>
+                <span class="zrcadlo-dolu" style={{ height: `${100 - vyskaNahoru}%` }}>
+                  {x.ztraceno > 0 && <span style={{ height: `${(x.ztraceno / maxDolu) * 100}%`, background: 'var(--graf-ztraceno)' }} />}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div class="osa" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${rada.length}, 1fr)`, display: 'grid' }}>
+            {rada.map((x, i) => (
+              <span>{popisOsy(x, i)}</span>
+            ))}
+          </div>
+          <div class="graf-info" aria-live="polite">
+            {info ? (
+              <>
+                <strong>{hezkyDen(info.d)}</strong>
+                <span>
+                  <span class="znacka" style={{ background: 'var(--graf-produktivni)' }} /> produktivně {minuty(info.produktivni)}
+                </span>
+                <span>
+                  <span class="znacka" style={{ background: 'var(--graf-ztraceno)' }} /> ztraceno {minuty(info.ztraceno)}
+                  {info.socialni > 0 && ` (YouTube a Instagram ${minuty(info.socialni)})`}
+                </span>
+                {info.planu > 0 && (
+                  <span>
+                    plán {info.hotovo} z {info.planu}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span class="tlumene">Najeď nebo klepni na den pro podrobnosti.</span>
+            )}
+          </div>
+          <details style={{ marginTop: 8 }}>
+            <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
+              Zobrazit jako tabulku
+            </summary>
+            <table class="serie male">
+              <thead>
+                <tr>
+                  <th scope="col">Den</th>
+                  <th scope="col">Produktivně</th>
+                  <th scope="col">Ztraceno</th>
+                  <th scope="col">Plán</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rada.map((x) => (
+                  <tr>
+                    <th scope="row">{hezkyDen(x.d)}</th>
+                    <td>{minuty(x.produktivni)}</td>
+                    <td>{minuty(x.ztraceno)}</td>
+                    <td>{x.planu ? `${x.hotovo}/${x.planu}` : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Kategorie({ s }) {
+  if (!s.kategorie.length) return null;
+  const max = s.kategorie[0].min;
+  const celkem = s.kategorie.reduce((a, k) => a + k.min, 0);
+  return (
+    <section class="karta" aria-labelledby="kat-nadpis">
+      <div class="karta-hlava">
+        <h2 id="kat-nadpis">
+          <Tags size={20} aria-hidden="true" /> Kam šel zapsaný čas
+        </h2>
+      </div>
+      <ul class="pruhy">
+        {s.kategorie.map((k) => (
+          <li>
+            <span class="pruhy-nazev">
+              <Tecka kat={k.id} /> {k.nazev}
+            </span>
+            <span class="pruhy-pruh" aria-hidden="true">
+              <span style={{ width: `${(k.min / max) * 100}%` }} />
+            </span>
+            <span class="pruhy-hodnota cisla">
+              {minuty(k.min)} <span class="tlumene">· {Math.round((k.min / celkem) * 100)} %</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Projekty({ s }) {
+  if (!s.projekty.length) return null;
+  return (
+    <section class="karta" aria-labelledby="proj-nadpis">
+      <div class="karta-hlava">
+        <h2 id="proj-nadpis">
+          <FolderKanban size={20} aria-hidden="true" /> Projekty
+        </h2>
+      </div>
+      <ul class="seznam">
+        {s.projekty.map((x) => (
+          <li>
+            <span class="roste">{x.nazev}</span>
+            <span class="cisla" style={{ fontWeight: 700 }}>
+              {minuty(x.min)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Postrehy({ s }) {
+  const body = [];
+  if (s.nejlepsiDen) body.push(`Nejlepší den: ${hezkyDen(s.nejlepsiDen.d).toLowerCase()}, produktivně ${minuty(s.nejlepsiDen.produktivni)}.`);
+  if (s.nejlepsiDenTydne) body.push(`Nejvíc toho uděláš v ${s.nejlepsiDenTydne.den.toLowerCase()} (průměrně ${minuty(s.nejlepsiDenTydne.prumer)}).`);
+  if (s.socialni) body.push(`YouTube a Instagram dohromady ${minuty(s.socialni)}${s.reelsNe ? `, reelsky jsi odmítl ${s.reelsNe}×` : ''}.`);
+  if (s.zapsanychDni < s.dni) body.push(`Čas zapsaný ${s.zapsanychDni} z ${s.dni} dní. Čím víc zapíšeš, tím přesnější čísla.`);
+  if (!body.length) return null;
+  return (
+    <section class="karta" aria-labelledby="post-nadpis">
+      <div class="karta-hlava">
+        <h2 id="post-nadpis">
+          <Lightbulb size={20} aria-hidden="true" /> Postřehy
+        </h2>
+      </div>
+      <ul class="male" style={{ margin: 0, paddingLeft: 20 }}>
+        {body.map((t) => (
+          <li>{t}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// Jednoduché zobrazení **tučného** textu z Claudovy odpovědi.
+function Tucne({ text }) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((cast) => (cast.startsWith('**') && cast.endsWith('**') ? <strong>{cast.slice(2, -2)}</strong> : cast));
+}
+
+function Rozbor({ s, p, delka }) {
+  const [ulozeny, setUlozeny] = useKlic('rozbor', null);
+  const [text, setText] = useState('');
+  const [bezi, setBezi] = useState(false);
+  const [chyba, setChyba] = useState('');
+  const spust = async () => {
+    setBezi(true);
+    setChyba('');
+    setText('');
+    try {
+      const hotovo = await rozbor(textProClauda(s, p), setText);
+      setUlozeny({ datum: dnes(), delka, text: hotovo });
+    } catch (e) {
+      setChyba(e.message);
+    }
+    setBezi(false);
+  };
+  const zobrazit = bezi ? text : ulozeny?.text;
+  return (
+    <section class="karta" aria-labelledby="rozbor-nadpis">
+      <div class="karta-hlava">
+        <h2 id="rozbor-nadpis">
+          <Sparkles size={20} aria-hidden="true" /> Rozbor s Claudem
+        </h2>
+        {maKlic() && (
+          <button type="button" class="tl hlavni" onClick={spust} disabled={bezi}>
+            {bezi ? 'Píše…' : ulozeny ? 'Nový rozbor' : `Rozbor za ${delka} dní`}
+          </button>
+        )}
+      </div>
+      {!maKlic() && (
+        <p class="male" style={{ margin: 0 }}>
+          Claude projde čísla za období, porovná je s minulým a navrhne 3 změny na další týden. Potřebuje API klíč, zadáš ho v <a href="#/nastaveni">Nastavení</a>.
+        </p>
+      )}
+      {chyba && (
+        <p class="chyba" role="alert">
+          {chyba}
+        </p>
+      )}
+      {zobrazit ? (
+        <div class="bublina claude" aria-busy={bezi} style={{ maxWidth: 'none' }}>
+          <Tucne text={zobrazit} />
+        </div>
+      ) : (
+        maKlic() && !bezi && <p class="male tlumene" style={{ margin: 0 }}>Nejlíp funguje jednou týdně, třeba v neděli večer.</p>
+      )}
+      {!bezi && ulozeny && (
+        <p class="napoveda" style={{ marginBottom: 0 }}>
+          Rozbor za {ulozeny.delka} dní, {hezkyDen(ulozeny.datum)}.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function Statistiky() {
+  const [delka, setDelka] = useState(7);
+  const { ted, predtim } = obdobi(delka);
+  useKlice([...ted.map(klicDne), ...predtim.map(klicDne), 'hlidac:telefon', 'hlidac:mac', 'projekty']);
+  const s = souhrn(ted);
+  const p = souhrn(predtim);
+  return (
+    <>
+      <header class="hlavicka">
+        <div>
+          <div class="rukopis podnadpis">Jak se mi daří dlouhodobě</div>
+          <h1>Statistiky</h1>
+        </div>
+      </header>
+      <div class="cipy" role="group" aria-label="Období" style={{ marginBottom: 16 }}>
+        {[7, 30].map((d) => (
+          <button type="button" class="cip" aria-pressed={delka === d} onClick={() => setDelka(d)}>
+            Posledních {d} dní
+          </button>
+        ))}
+      </div>
+      <Dlazdice s={s} p={p} />
+      <GrafDnu rada={s.rada} delka={delka} />
+      <Postrehy s={s} />
+      <Kategorie s={s} />
+      <Projekty s={s} />
+      <Rozbor s={s} p={p} delka={delka} />
+    </>
+  );
+}

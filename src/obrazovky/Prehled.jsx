@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { Gift, Plus, Flame, Trophy } from 'lucide-preact';
+import { Gift, Plus, Flame, Trophy, ChartColumn, ChevronRight } from 'lucide-preact';
 import { useKlic, useKlice, id } from '../jadro/uloziste.js';
 import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY, socialniDne } from '../jadro/model.js';
 import { poslednichDni, posun, dnes, nazevDne, minuty, hezkyDen } from '../jadro/datum.js';
@@ -218,6 +218,18 @@ export function Prehled() {
         </div>
       </div>
       <Tyden dny={dny} />
+      <a class="dlazdice-odkaz" href="#/statistiky">
+        <span class="ikona-kruh">
+          <ChartColumn size={22} />
+        </span>
+        <span class="roste">
+          Podrobné statistiky
+          <div class="male tlumene" style={{ fontWeight: 500 }}>
+            7 a 30 dní, porovnání s minulým obdobím, rozbor s Claudem
+          </div>
+        </span>
+        <ChevronRight size={20} aria-hidden="true" />
+      </a>
       <section class="karta">
         <div class="radek mezera">
           <div>

@@ -1,9 +1,8 @@
 // Večerní plánování s Claudem. Volá Claude API přímo z aplikace tvým
 // vlastním API klíčem, který je uložený jen v tomto zařízení.
 
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { z } from 'zod';
+// Knihovna Anthropic a zod se načítají až při prvním volání Clauda,
+// aby se aplikace otevírala rychle (a offline je to stejně k ničemu).
 import { ziskej } from './uloziste.js';
 import { KATEGORIE, KAT, socialniDne, nactiDen, minutyPodleKategorii, bodyDne, celkemBodu, serie, VYCHOZI_AKADEMIE, VYCHOZI_VLAK } from './model.js';
 import { dlouhyDen, posun, poslednichDni, cas, minuty } from './datum.js';
@@ -15,7 +14,8 @@ export function maKlic() {
   return Boolean(ziskej('mistni:tajne', {}).apiKey);
 }
 
-function klient() {
+async function klient() {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const { apiKey } = ziskej('mistni:tajne', {});
   // Klíč je tvůj a zůstává v tomto zařízení, proto je volání z prohlížeče v pořádku.
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
@@ -114,15 +114,15 @@ function chybaText(e) {
 }
 
 // Odešle rozhovor a průběžně vrací text. Vrátí celou odpověď.
-export async function odpovez(historie, priTextu) {
+export async function odpovez(historie, priTextu, { system = SYSTEM, effort = 'low' } = {}) {
   try {
-    const stream = klient().beta.messages.stream({
+    const stream = (await klient()).beta.messages.stream({
       model: model(),
       max_tokens: 16000,
       betas: BETAS,
       fallbacks: 'default',
-      output_config: { effort: 'low' },
-      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+      output_config: { effort },
+      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       messages: zpravy(historie),
     });
     let text = '';
@@ -140,25 +140,30 @@ export async function odpovez(historie, priTextu) {
   }
 }
 
-const PlanSchema = z.object({
-  polozky: z.array(
-    z.object({
-      cas: z.string().describe('Začátek ve tvaru HH:MM, nebo prázdný řetězec, když nemá pevný čas'),
-      text: z.string().describe('Co dělat, krátce a konkrétně'),
-      kat: z.enum(KATEGORIE.map((k) => k.id)),
-      min: z.number().describe('Odhad délky v minutách'),
-    })
-  ),
-});
+async function planSchema() {
+  const [{ z }, { betaZodOutputFormat }] = await Promise.all([import('zod'), import('@anthropic-ai/sdk/helpers/beta/zod')]);
+  const PlanSchema = z.object({
+    polozky: z.array(
+      z.object({
+        cas: z.string().describe('Začátek ve tvaru HH:MM, nebo prázdný řetězec, když nemá pevný čas'),
+        text: z.string().describe('Co dělat, krátce a konkrétně'),
+        kat: z.enum(KATEGORIE.map((k) => k.id)),
+        min: z.number().describe('Odhad délky v minutách'),
+      })
+    ),
+  });
+  return betaZodOutputFormat(PlanSchema);
+}
 
 export async function vytvorPlan(historie) {
   try {
-    const odpoved = await klient().beta.messages.parse({
+    const format = await planSchema();
+    const odpoved = await (await klient()).beta.messages.parse({
       model: model(),
       max_tokens: 16000,
       betas: BETAS,
       fallbacks: 'default',
-      output_config: { effort: 'medium', format: betaZodOutputFormat(PlanSchema) },
+      output_config: { effort: 'medium', format },
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
       messages: [
         ...zpravy(historie),
@@ -187,4 +192,17 @@ export async function napadyNaVlak(minutyCesty) {
     },
   ];
   return odpovez(historie, () => {});
+}
+
+const SYSTEM_ROZBOR = `Jsi osobní kouč produktivity v aplikaci Kubis Den. Uživatel je mladý tvůrce webů, učí se s Claudem (Claude Akademie), chodí do gymu, jezdí vlakem a chce se přestat flákat na YouTube a Instagramu. Píšeš česky, tykáš, stručně a věcně, bez kázání a bez emoji.
+
+Dostaneš statistiky za období a za stejně dlouhé období před ním. Napiš rozbor v tomhle pořadí, každou část jako krátký odstavec s tučným nadpisem:
+**Jak to šlo**: 2 až 3 věty, čísla porovnej s minulým obdobím.
+**Co funguje**: jedna konkrétní věc, kterou si udržet.
+**Kde utíká čas**: kde se nejvíc ztrácí (YouTube, Instagram, flákání, nesplněné úkoly) a kdy.
+**Na příště**: přesně 3 konkrétní změny na další týden. Smíš navrhnout i úpravu denních limitů YouTube a Instagramu nebo délky plánu, když to data ukazují.
+Drž se dat, nic si nevymýšlej. Když je dat málo, řekni to a poraď, co začít zapisovat.`;
+
+export async function rozbor(statistiky, priTextu) {
+  return odpovez([{ role: 'user', text: statistiky }], priTextu, { system: SYSTEM_ROZBOR, effort: 'medium' });
 }

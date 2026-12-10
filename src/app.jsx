@@ -10,6 +10,7 @@ import { Gym } from './obrazovky/Gym.jsx';
 import { Vlak } from './obrazovky/Vlak.jsx';
 import { Akademie } from './obrazovky/Akademie.jsx';
 import { Hlidac } from './obrazovky/Hlidac.jsx';
+import { Statistiky } from './obrazovky/Statistiky.jsx';
 import { Nastaveni } from './obrazovky/Nastaveni.jsx';
 import { spustBudicek } from './jadro/budicek.js';
 
@@ -21,7 +22,7 @@ const NAV = [
   { cesta: 'vice', nazev: 'Více', Ikona: LayoutGrid },
 ];
 
-const OBRAZOVKY = { dnes: Dnes, plan: Plan, projekty: Projekty, prehled: Prehled, vice: Vice, gym: Gym, vlak: Vlak, akademie: Akademie, hlidac: Hlidac, nastaveni: Nastaveni };
+const OBRAZOVKY = { dnes: Dnes, plan: Plan, projekty: Projekty, prehled: Prehled, vice: Vice, gym: Gym, vlak: Vlak, akademie: Akademie, hlidac: Hlidac, statistiky: Statistiky, nastaveni: Nastaveni };
 const POD_VICE = ['gym', 'vlak', 'akademie', 'hlidac', 'nastaveni'];
 
 function ctiCestu() {
@@ -43,7 +44,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', zmena);
   }, []);
   const Obrazovka = OBRAZOVKY[cesta];
-  const aktivni = POD_VICE.includes(cesta) ? 'vice' : cesta;
+  const aktivni = POD_VICE.includes(cesta) ? 'vice' : cesta === 'statistiky' ? 'prehled' : cesta;
   return (
     <div class="aplikace">
       <a class="preskocit" href="#obsah" onClick={(e) => (e.preventDefault(), document.getElementById('obsah').focus())}>

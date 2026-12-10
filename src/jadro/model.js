@@ -164,9 +164,24 @@ export function vsechnyDny() {
     .sort();
 }
 
+// Dny, ze kterých přišla data z hlídačů (i když se v aplikaci nic nezapsalo).
+function dnyHlidacu() {
+  const out = new Set();
+  for (const { klic } of ZDROJE) {
+    const h = hlidac(klic);
+    if (!h) continue;
+    if (h.datum) out.add(h.datum);
+    for (const radek of String(h.historie || '').split('\n')) {
+      const d = radek.split(';')[0];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out.add(d);
+    }
+  }
+  return out;
+}
+
 export function celkemBodu() {
   let s = 0;
-  for (const d of vsechnyDny()) {
+  for (const d of new Set([...vsechnyDny(), ...dnyHlidacu()])) {
     if (d > dnes()) continue;
     s += bodyDne(nactiDen(d)).b + bonusPlanovani(d);
   }

@@ -9,7 +9,7 @@ Je to webová aplikace (PWA), kterou si přidáš na plochu. Funguje offline a d
 1. **Hlavní aplikace (hotovo):** Dnes, Plán s Claudem, Projekty, Přehled a odměny, Gym, Vlak, Akademie, Nastavení, offline režim, synchronizace přes GitHub.
 2. **Hlídač na iPhonu přes Zkratky (hotovo, čeká na vyzkoušení na iPhonu):** YouTube po limitu pryč, Instagram se zeptá „Reelsky, nebo zprávy?“, budíček ve 22:30 pošle čas z telefonu do aplikace. Návod je v aplikaci pod Více → Hlídač.
 3. **Pomocník na Macu v horní liště (hotovo):** měří aplikace a weby v Safari (sám, databáze Času u obrazovky je bez Plného přístupu k disku zamčená), po limitu přesměruje YouTube a Instagram, reelsky na zprávy, budíček ve 22:30, data posílá do `data/mac.json`. Sestavení: `mac/sestav.sh`.
-4. Statistiky a ladění.
+4. **Statistiky a ladění (hotovo):** obrazovka Statistiky (7 a 30 dní, porovnání s minulým obdobím, zrcadlový graf produktivního a ztraceného času, kategorie, projekty, postřehy), týdenní rozbor s Claudem, body i za dny jen s daty z hlídačů, Claude SDK se načítá až při použití (hlavní balík 123 kB místo 500+).
 
 ## Vývoj
 
@@ -27,6 +27,7 @@ Náhled z kořene `kubis studio` jde i přes `.claude/launch.json` (`kubis-den-d
 - `src/jadro/uloziste.js`: IndexedDB a paměť. Každý klíč má podobu `{ _t, v }`, klíče `mistni:*` se nikdy nesynchronizují (API klíč, GitHub token).
 - `src/jadro/sync.js`: soubory `data/RRRR-MM.json` a `data/zaklad.json` v datovém repu, u každého klíče vyhrává novější `_t`.
 - `src/jadro/claude.js`: večerní rozhovor (streaming) a převod na plán (strukturovaný výstup), model `claude-opus-5-5` se záložním modelem při odmítnutí.
+- `src/jadro/statistiky.js`: souhrny za období a text pro týdenní rozbor.
 - `src/jadro/model.js`: kategorie, struktura dne a body. Body se počítají z dat, takže sedí na všech zařízeních.
 - `public/sw.js` + `scripts/po-sestaveni.mjs`: offline režim.
 - `zkratky/generuj.py`: vyrobí a podepíše (`shortcuts sign`) zkratky Kubis Hlidac a Kubis Vecer do `public/zkratky/`. Hlídač si drží stav v iCloud Drive/Shortcuts/KubisDen/hlidac.json, Večer ho pošle do `data/hlidac.json` v datovém repu. Aplikace tenhle soubor jen čte (`hlidac:*`).
