@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb } from 'lucide-preact';
+import { ArrowUp, ArrowDown, Minus, Sparkles, FolderKanban, Tags, Lightbulb, Laptop } from 'lucide-preact';
 import { useKlic, useKlice } from '../jadro/uloziste.js';
 import { klicDne } from '../jadro/model.js';
 import { minuty, hezkyDen, nazevDne, dnes } from '../jadro/datum.js';
@@ -198,6 +198,38 @@ function Kategorie({ s }) {
   );
 }
 
+function NaMacu({ s }) {
+  const { celkem, dni, aplikace } = s.mac;
+  if (!aplikace.length) return null;
+  const max = aplikace[0].min;
+  return (
+    <section class="karta" aria-labelledby="mac-nadpis">
+      <div class="karta-hlava">
+        <h2 id="mac-nadpis">
+          <Laptop size={20} aria-hidden="true" /> Na Macu
+        </h2>
+        <span class="male tlumene cisla">
+          {minuty(celkem)} za {dni} {dni === 1 ? 'den' : dni < 5 ? 'dny' : 'dní'}, průměrně {minuty(celkem / (dni || 1))}
+        </span>
+      </div>
+      <ul class="pruhy">
+        {aplikace.map((a) => (
+          <li>
+            <span class="pruhy-nazev">{a.nazev.replace(/^web: /, 'Safari · ')}</span>
+            <span class="pruhy-pruh" aria-hidden="true">
+              <span style={{ width: `${(a.min / max) * 100}%` }} />
+            </span>
+            <span class="pruhy-hodnota cisla">{minuty(a.min)}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="napoveda" style={{ marginBottom: 0 }}>
+        Z pomocníka v liště, jen čas, kdy jsi u Macu opravdu byl.
+      </p>
+    </section>
+  );
+}
+
 function Projekty({ s }) {
   if (!s.projekty.length) return null;
   return (
@@ -330,6 +362,7 @@ export function Statistiky() {
       <GrafDnu rada={s.rada} delka={delka} />
       <Postrehy s={s} />
       <Kategorie s={s} />
+      <NaMacu s={s} />
       <Projekty s={s} />
       <Rozbor s={s} p={p} delka={delka} />
     </>

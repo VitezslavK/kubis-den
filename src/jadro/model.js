@@ -79,10 +79,12 @@ function zdrojDne(klic, datum) {
   if (h.datum === datum) {
     return { ...spolecne, youtube: cislo(h.youtube), instagram: cislo(h.instagram), reelsNe: cislo(h.reels_ne), zpravy: cislo(h.zpravy), aplikace: h.aplikace || null, celkem: cislo(h.celkem) };
   }
+  const app = h.aplikace_historie?.[datum];
   for (const radek of String(h.historie || '').split('\n')) {
     const [d, yt, ig, reels, zpr] = radek.split(';');
-    if (d === datum) return { ...spolecne, youtube: cislo(yt), instagram: cislo(ig), reelsNe: cislo(reels), zpravy: cislo(zpr), aplikace: null, celkem: 0 };
+    if (d === datum) return { ...spolecne, youtube: cislo(yt), instagram: cislo(ig), reelsNe: cislo(reels), zpravy: cislo(zpr), aplikace: app?.aplikace || null, celkem: cislo(app?.celkem) };
   }
+  if (app) return { ...spolecne, youtube: 0, instagram: 0, reelsNe: 0, zpravy: 0, aplikace: app.aplikace || null, celkem: cislo(app.celkem) };
   return null;
 }
 
@@ -175,6 +177,7 @@ function dnyHlidacu() {
       const d = radek.split(';')[0];
       if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out.add(d);
     }
+    for (const d of Object.keys(h.aplikace_historie || {})) out.add(d);
   }
   return out;
 }

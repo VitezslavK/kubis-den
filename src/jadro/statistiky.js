@@ -28,6 +28,8 @@ export function denniRada(dny) {
       nalada: den.nalada || 0,
       zaznamy: den.zaznamy || [],
       reelsNe: soc?.reelsNe || 0,
+      mac: soc?.celkemMac || 0,
+      macAplikace: soc?.aplikace || null,
     };
   });
 }
@@ -60,6 +62,19 @@ export function souhrn(dny) {
   const nejlepsiDenTydne = dnyTydne.length >= 2 ? dnyTydne.sort((a, b) => b.prumer - a.prumer)[0] : null;
   const nejlepsiDen = rada.reduce((a, x) => (x.produktivni > (a?.produktivni || 0) ? x : a), null);
 
+  // Mac: součet aplikací a webů za období (z pomocníka v liště).
+  const macMin = {};
+  for (const x of rada) for (const [k, min] of Object.entries(x.macAplikace || {})) macMin[k] = (macMin[k] || 0) + Number(min || 0);
+  const macDni = rada.filter((x) => x.mac > 0).length;
+  const mac = {
+    celkem: soucet('mac'),
+    dni: macDni,
+    aplikace: Object.entries(macMin)
+      .map(([nazev, min]) => ({ nazev, min }))
+      .sort((a, b) => b.min - a.min)
+      .slice(0, 10),
+  };
+
   const planu = soucet('planu');
   const nalady = rada.map((x) => x.nalada).filter(Boolean);
   return {
@@ -81,6 +96,7 @@ export function souhrn(dny) {
     deniku: rada.filter((x) => x.denik).length,
     nalada: nalady.length ? prumer(nalady) : null,
     reelsNe: soucet('reelsNe'),
+    mac,
     kategorie: KATEGORIE.filter((k) => kategorie[k.id]).map((k) => ({ ...k, min: kategorie[k.id] })).sort((a, b) => b.min - a.min),
     projekty,
     nejlepsiDen: nejlepsiDen?.produktivni ? nejlepsiDen : null,
@@ -106,6 +122,7 @@ export function textProClauda(s, p) {
     `Plán: splněno ${s.hotovo} z ${s.planu} úkolů${s.splneno !== null ? ` (${Math.round(s.splneno * 100)} %)` : ''}, večerní plánování ${s.vecernichPlanu}× z ${s.dni}.`,
     `Tréninky ${s.treninku}×, deník ${s.deniku}×${s.nalada ? `, průměrná nálada ${s.nalada.toFixed(1)} z 5` : ''}. Body ${s.body} (předtím ${p.body}).`,
     `Kategorie: ${s.kategorie.map((k) => `${k.nazev} ${h(k.min)}`).join(', ') || 'nic'}.`,
+    s.mac.celkem ? `Mac (pomocník, ${s.mac.dni} dní): u počítače ${h(s.mac.celkem)}, nejvíc ${s.mac.aplikace.slice(0, 8).map((a) => `${a.nazev.replace(/^web: /, '')} ${h(a.min)}`).join(', ')}.` : '',
     `Projekty: ${s.projekty.map((x) => `${x.nazev} ${h(x.min)}`).join(', ') || 'nic'}.`,
     s.nejlepsiDenTydne ? `Nejproduktivnější den v týdnu: ${s.nejlepsiDenTydne.den}.` : '',
     'Po dnech (produktivně / ztraceno v minutách / splněno z plánu):',

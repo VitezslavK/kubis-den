@@ -25,6 +25,16 @@ struct Stav: Codable {
     var historie: String = ""
     var zmeneno: Bool = true
     var budicekDatum: String = ""
+    // Rozpis aplikací za uplynulé dny (datum → název → sekundy), nejvýš 30 dní.
+    // Volitelné, aby šel načíst i starší stav.json bez tohoto pole.
+    var aplikaceHistorie: [String: [String: Double]]? = nil
+}
+
+let DNI_HISTORIE = 30
+
+// Nejvýš 15 položek, každá aspoň minuta.
+func nejvic(_ aplikace: [String: Double]) -> [String: Double] {
+    Dictionary(uniqueKeysWithValues: aplikace.sorted { $0.value > $1.value }.prefix(15).filter { $0.value >= 60 }.map { ($0.key, $0.value) })
 }
 
 func dnesniDatum(_ d: Date = Date()) -> String {
@@ -174,7 +184,15 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let radky = stav.historie.split(separator: "\n").suffix(60)
             stav.historie = radky.joined(separator: "\n") + "\n"
         }
-        stav = Stav(datum: dnes, historie: stav.historie, budicekDatum: stav.budicekDatum)
+        var hist = stav.aplikaceHistorie ?? [:]
+        if !stav.aplikace.isEmpty {
+            var zaDen = nejvic(stav.aplikace)
+            zaDen["__celkem"] = stav.aplikace.values.reduce(0, +)
+            hist[stav.datum] = zaDen
+        }
+        let hranice = dnesniDatum(Date().addingTimeInterval(-Double(DNI_HISTORIE) * 86400))
+        hist = hist.filter { $0.key >= hranice }
+        stav = Stav(datum: dnes, historie: stav.historie, budicekDatum: stav.budicekDatum, aplikaceHistorie: hist)
         odesli(rucne: false)
     }
 
@@ -286,10 +304,17 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Odeslání do Kubis Den
 
     func vystup() -> [String: Any] {
-        let top = stav.aplikace.sorted { $0.value > $1.value }.prefix(15).filter { $0.value >= 60 }
-        var aplikace: [String: Int] = [:]
-        for (k, v) in top { aplikace[k] = minuty(v) }
+        let aplikace = nejvic(stav.aplikace).mapValues { minuty($0) }
+        // Historie: { datum: { celkem: min, aplikace: { název: min } } }
+        var historieAplikaci: [String: Any] = [:]
+        for (datum, zaDen) in stav.aplikaceHistorie ?? [:] {
+            historieAplikaci[datum] = [
+                "celkem": minuty(zaDen["__celkem"] ?? 0),
+                "aplikace": zaDen.filter { $0.key != "__celkem" }.mapValues { minuty($0) },
+            ]
+        }
         return [
+            "aplikace_historie": historieAplikaci,
             "datum": stav.datum,
             "youtube": minuty(stav.ytS),
             "instagram": minuty(stav.igS),
