@@ -51,7 +51,7 @@ export function App() {
         Přeskočit na obsah
       </a>
       <nav class="navigace" aria-label="Hlavní navigace">
-        <div class="logo">Kubis Den</div>
+        <div class="logo">Kubis Productive</div>
         {NAV.map(({ cesta: c, nazev, Ikona }) => (
           <a href={`#/${c}`} aria-current={aktivni === c ? 'page' : undefined}>
             <Ikona size={22} aria-hidden="true" />

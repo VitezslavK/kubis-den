@@ -81,7 +81,7 @@ async function nahraj(nazev, sha) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      message: `Kubis Den: ${nazev}`,
+      message: `Kubis Productive: ${nazev}`,
       content: base64(obsahSouboru(nazev)),
       ...(sha ? { sha } : {}),
     }),
@@ -124,7 +124,7 @@ async function provedSync() {
         } catch {
           // Poškozený soubor (třeba ze Zkratek) nesmí zastavit synchronizaci ostatních.
           // Bere se jako prázdný: má-li ho toto zařízení, nahraje ho znovu celý.
-          console.warn('Kubis Den: soubor se nedá přečíst', nazev);
+          console.warn('Kubis Productive: soubor se nedá přečíst', nazev);
           data = {};
         }
         if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};

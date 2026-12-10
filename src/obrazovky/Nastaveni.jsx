@@ -146,10 +146,10 @@ export function Nastaveni() {
             <input class="vstup" type="time" value={nast.budicek || '22:30'} onChange={(e) => setNast({ ...nast, budicek: e.target.value })} />
           </label>
           <p class="male tlumene" style={{ margin: 0 }}>
-            Když otevřeš Kubis Den po tomhle čase a zítřek ještě nemáš naplánovaný, aplikace skočí rovnou do plánování. Na Macu tě při otevřené aplikaci upozorní sama.
+            Když otevřeš Kubis Productive po tomhle čase a zítřek ještě nemáš naplánovaný, aplikace skočí rovnou do plánování. Na Macu tě při otevřené aplikaci upozorní sama.
           </p>
           <p class="male tlumene" style={{ margin: 0 }}>
-            <strong>Na iPhonu:</strong> webová aplikace se sama vzbudit neumí. V Hodinách si nastav budík na {nast.budicek || '22:30'} s opakováním každý den a názvem „Kubis Den“. Ve druhé fázi ho nahradí automatizace ve Zkratkách.
+            <strong>Na iPhonu:</strong> webová aplikace se sama vzbudit neumí. V Hodinách si nastav budík na {nast.budicek || '22:30'} s opakováním každý den a názvem „Kubis Productive“. Ve druhé fázi ho nahradí automatizace ve Zkratkách.
           </p>
           <button
             type="button"

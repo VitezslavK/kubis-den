@@ -1,4 +1,4 @@
-// Každodenní aktivity pro pomocníka: jen čtení z datového repa Kubis Den.
+// Každodenní aktivity pro pomocníka: jen čtení z datového repa Kubis Productive.
 // Aplikace je ukládá do data/zaklad.json (klíč „navyky“ = definice) a do
 // data/RRRR-MM.json (klíč „den:RRRR-MM-DD“ → navyky = splněné, navykyCas = naplánovaný čas).
 // Odškrtává se jen v aplikaci: kdyby pomocník přepsal záznam dne, mohl by smazat

@@ -232,7 +232,7 @@ def hlidac():
     # --- YouTube otevřen ---
     g1 = z.kdyz(VSTUP, JE, 'yt-start')
     g2 = z.kdyz(klic(S, 'youtube', cislo=True), VETSI_ROVNO, cislo=text(promenna('LimitYT')))
-    z.upozorneni('YouTube na dnes stačilo', 'Dnes máš za sebou ', klic(S, 'youtube'), ' minut z ', promenna('LimitYT'), '. Vrať se k plánu v Kubis Den.')
+    z.upozorneni('YouTube na dnes stačilo', 'Dnes máš za sebou ', klic(S, 'youtube'), ' minut z ', promenna('LimitYT'), '. Vrať se k plánu v Kubis Productive.')
     z.domu()
     z.jinak(g2)
     z.nastav_klic('Stav', 'yt_od', ted_iso(z))
@@ -284,9 +284,9 @@ def hlidac():
 def odeslat():
     z = Zkratka()
     z.komentar('Kubis Vecer: ve 22:30 připomene plánování a pošle čas z YouTube a Instagramu do aplikace (přes soukromé GitHub repo).')
-    z.oznameni('Kubis Den', 'Je čas naplánovat zítřek. Otevři Kubis Den.')
+    z.oznameni('Kubis Productive', 'Je čas naplánovat zítřek. Otevři Kubis Productive.')
     repo = z.text('VitezslavK/kubis-den-data')
-    z.otazka(len(z.akce) - 1, 'WFTextActionText', 'Repo s daty Kubis Den (vlastník/název)', 'VitezslavK/kubis-den-data')
+    z.otazka(len(z.akce) - 1, 'WFTextActionText', 'Repo s daty Kubis Productive (vlastník/název)', 'VitezslavK/kubis-den-data')
     z.nastav('Repo', vystup(repo, 'Text'))
     token = z.text('')
     z.otazka(len(z.akce) - 1, 'WFTextActionText', 'GitHub token (stejný jako v aplikaci, oprávnění Contents: Read and write)', '')

@@ -21,8 +21,8 @@ function zkontroluj() {
   const text = 'Je čas naplánovat zítřek. Pět minut a máš hotovo.';
   if ('Notification' in window && Notification.permission === 'granted') {
     navigator.serviceWorker?.ready
-      .then((r) => r.showNotification('Kubis Den', { body: text, tag: 'vecer', data: { url: './#/plan?vecer=1' } }))
-      .catch(() => new Notification('Kubis Den', { body: text }));
+      .then((r) => r.showNotification('Kubis Productive', { body: text, tag: 'vecer', data: { url: './#/plan?vecer=1' } }))
+      .catch(() => new Notification('Kubis Productive', { body: text }));
   }
   if (!location.hash.startsWith('#/plan')) location.hash = '#/plan?vecer=1';
 }

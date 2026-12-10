@@ -208,10 +208,11 @@ a {
 .logo {
   display: none;
   font-family: 'Caveat', cursive;
-  font-size: 34px;
+  font-size: 29px;
   color: var(--primarni);
   padding: 0 14px 16px;
   line-height: 1;
+  white-space: nowrap;
 }
 
 /* Typografie */

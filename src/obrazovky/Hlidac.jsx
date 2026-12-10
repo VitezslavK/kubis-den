@@ -142,7 +142,7 @@ export function Hlidac() {
         <ul class="male" style={{ margin: 0, paddingLeft: 20 }}>
           <li>V horní liště jsou přesýpací hodiny s údajem „YT 12/30“: minuty na YouTube z denního limitu.</li>
           <li>Měří čas v aplikacích a na webech v Safari, jen když u Macu opravdu jsi. U YouTube a Instagramu počítá i video bez pohybu myši.</li>
-          <li>Po limitu přesměruje YouTube a Instagram na Kubis Den, reelsky rovnou na zprávy. Ve 22:30 vyskočí budíček na plánování.</li>
+          <li>Po limitu přesměruje YouTube a Instagram na Kubis Productive, reelsky rovnou na zprávy. Ve 22:30 vyskočí budíček na plánování.</li>
           <li>Při prvním YouTube se macOS zeptá, jestli smí ovládat Safari. Dej Povolit, jinak weby nepozná.</li>
           <li>V menu nastav GitHub token (stejný jako tady v Nastavení), limity a Spouštět po přihlášení.</li>
         </ul>

@@ -3,7 +3,7 @@
 // - po denním limitu tě vyhodí z YouTube a Instagramu, reelsky přesměruje na zprávy,
 // - ve 22:30 připomene večerní plánování,
 // - ukazuje dnešní každodenní aktivity a v naplánovaný čas připomene ty nesplněné,
-// - každých 10 minut pošle souhrn do datového repa Kubis Den (data/mac.json).
+// - každých 10 minut pošle souhrn do datového repa Kubis Productive (data/mac.json).
 // Sestavení: mac/sestav.sh (spolu s Aktivity.swift)
 
 import Cocoa
@@ -285,7 +285,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         guard Date().timeIntervalSince(posledniVyhozeni) > 60 else { return }
         posledniVyhozeni = Date()
-        upozorni(titulek, text + " Vrať se k plánu v Kubis Den.")
+        upozorni(titulek, text + " Vrať se k plánu v Kubis Productive.")
     }
 
     func upozorni(_ titulek: String, _ text: String) {
@@ -385,8 +385,8 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.activate(ignoringOtherApps: true)
             let okno = NSAlert()
             okno.messageText = "Čas na: \(a.nazev)"
-            okno.informativeText = "Naplánoval sis ji na \(a.cas)\(a.min > 0 ? ", \(a.min) min" : ""). Až ji dáš, odškrtni ji v Kubis Den."
-            okno.addButton(withTitle: "Otevřít Kubis Den")
+            okno.informativeText = "Naplánoval sis ji na \(a.cas)\(a.min > 0 ? ", \(a.min) min" : ""). Až ji dáš, odškrtni ji v Kubis Productive."
+            okno.addButton(withTitle: "Otevřít Kubis Productive")
             okno.addButton(withTitle: "Za 15 minut")
             okno.addButton(withTitle: "Dnes už ne")
             let volba = okno.runModal()
@@ -406,7 +406,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let d = try? JSONEncoder().encode(stav) { try? d.write(to: Pomocnik.souborStavu, options: .atomic) }
     }
 
-    // MARK: Odeslání do Kubis Den
+    // MARK: Odeslání do Kubis Productive
 
     func vystup() -> [String: Any] {
         let aplikace = nejvic(stav.aplikace).mapValues { minuty($0) }
@@ -437,7 +437,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         posledniOdeslani = Date()
         guard let token = Klicenka.nacti(), !token.isEmpty else {
             chybaOdeslani = "chybí GitHub token"
-            if rucne { upozorni("Chybí GitHub token", "Nastav ho v menu pomocníka (stejný token jako v Kubis Den).") }
+            if rucne { upozorni("Chybí GitHub token", "Nastav ho v menu pomocníka (stejný token jako v Kubis Productive).") }
             return
         }
         let iso = ISO8601DateFormatter().string(from: Date())
@@ -474,7 +474,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     }
                     if rucne {
                         self.upozorni(self.chybaOdeslani.isEmpty ? "Odesláno" : "Neodesláno",
-                                      self.chybaOdeslani.isEmpty ? "Data z Macu jsou v Kubis Den." : self.chybaOdeslani)
+                                      self.chybaOdeslani.isEmpty ? "Data z Macu jsou v Kubis Productive." : self.chybaOdeslani)
                     }
                 }
             }.resume()
@@ -516,8 +516,8 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             m.addItem(polozka("   \(k.replacingOccurrences(of: "web: ", with: "Safari · ")) – \(hezkyCas(v))"))
         }
         m.addItem(.separator())
-        m.addItem(polozka("Otevřít Kubis Den", #selector(otevri), klavesa: "o"))
-        m.addItem(polozka("Odeslat do Kubis Den teď", #selector(odesliTed)))
+        m.addItem(polozka("Otevřít Kubis Productive", #selector(otevri), klavesa: "o"))
+        m.addItem(polozka("Odeslat do Kubis Productive teď", #selector(odesliTed)))
 
         let limity = NSMenuItem(title: "Limity", action: nil, keyEquivalent: "")
         let pod = NSMenu()
@@ -565,7 +565,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !a.cas.isEmpty { text += " · \(a.cas)" }
             let p = polozka(text, #selector(otevri))
             p.state = a.hotovo ? .on : .off
-            p.toolTip = a.hotovo ? "Splněno" : "Odškrtneš ji v Kubis Den"
+            p.toolTip = a.hotovo ? "Splněno" : "Odškrtneš ji v Kubis Productive"
             m.addItem(p)
         }
         m.addItem(.separator())
@@ -589,7 +589,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func nastavToken() {
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert()
-        a.messageText = "GitHub token pro Kubis Den"
+        a.messageText = "GitHub token pro Kubis Productive"
         a.informativeText = "Stejný token jako v Nastavení aplikace (repo \(repo), oprávnění Contents: Read and write). Uloží se do Klíčenky."
         let pole = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
         a.accessoryView = pole

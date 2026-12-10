@@ -1,4 +1,4 @@
-# Kubis Den
+# Kubis Productive
 
 Osobní aplikace proti flákání pro iPhone a Mac: plán dne, měření času, jídlo, deník, projekty, gym, čas ve vlaku, Claude Akademie, body a odměny a večerní plánování s Claudem.
 
