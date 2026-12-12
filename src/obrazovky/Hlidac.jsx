@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
-import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed, Laptop, LayoutGrid, Copy } from 'lucide-preact';
+import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed, Laptop, Smartphone, Copy } from 'lucide-preact';
 import { oznam } from '../komponenty.jsx';
 import { useKlic } from '../jadro/uloziste.js';
 import { hlidac, ZDROJE } from '../jadro/model.js';
@@ -37,57 +36,45 @@ function StavZdroje({ klic, nazev }) {
   );
 }
 
-const WIDGET = './widget/Kubis%20Productive.js';
-
-// Skript se načte dopředu, aby šel zkopírovat hned po klepnutí (Safari na iPhonu
-// dovolí zápis do schránky jen přímo v reakci na klepnutí).
-function WidgetKarta() {
-  const [skript, setSkript] = useState('');
-  useEffect(() => {
-    fetch(WIDGET)
-      .then((r) => (r.ok ? r.text() : ''))
-      .then(setSkript)
-      .catch(() => {});
-  }, []);
+// Widget v aplikaci pro iPhone si data stahuje sám a token mu jde vložit jen
+// v jeho nastavení (bezplatný Apple účet nedovolí sdílet data s aplikací).
+function IphoneKarta() {
+  const [tajne] = useKlic('mistni:tajne', {});
+  const token = (tajne && tajne.ghToken) || '';
   const kopiruj = async () => {
     try {
-      await navigator.clipboard.writeText(skript);
-      oznam('Skript zkopírován, vlož ho do Scriptable');
+      await navigator.clipboard.writeText(token);
+      oznam('Token zkopírován, vlož ho do nastavení widgetu');
     } catch {
-      oznam('Kopírování nejde, otevři skript odkazem a zkopíruj ho ručně');
+      oznam('Kopírování nejde, zkopíruj token z Nastavení ručně');
     }
   };
   return (
-    <section class="karta" aria-labelledby="h-widget">
+    <section class="karta" aria-labelledby="h-iphone">
       <div class="karta-hlava">
-        <h2 id="h-widget">
-          <LayoutGrid size={20} aria-hidden="true" /> Widget na plochu iPhonu
+        <h2 id="h-iphone">
+          <Smartphone size={20} aria-hidden="true" /> Aplikace a widget pro iPhone
         </h2>
       </div>
       <p class="male" style={{ marginTop: 0 }}>
-        Ukazuje dnešní každodenní aktivity: kolik máš splněno, co zbývá a v kolik. Je v malé, střední i velké velikosti a na zamčené obrazovce.
+        Kubis Productive pro iPhone je vlastní aplikace s widgetem každodenních aktivit (kolik máš splněno, co zbývá a v kolik, i na zamčené
+        obrazovce). Instaluje se z Macu, není v App Store.
       </p>
       <ol class="male" style={{ margin: 0, paddingLeft: 20 }}>
-        <li>Nainstaluj z App Store aplikaci Scriptable (zdarma).</li>
+        <li>V aplikaci na iPhonu zapni Nastavení → Synchronizace (má vlastní úložiště, odděleně od Safari).</li>
+        <li>Na ploše podrž prst → Upravit → Přidat widget → Kubis Productive a vyber velikost.</li>
         <li>
-          Klepni na <strong>Kopírovat skript</strong>. Ve Scriptable klepni na +, vlož text, nahoře skript přejmenuj na „Kubis Productive“ a dej Hotovo.
-        </li>
-        <li>Klepni na skript. Zeptá se na GitHub token (stejný jako v Nastavení), který se uloží jen do Klíčenky iPhonu.</li>
-        <li>
-          Na ploše podrž prst → Upravit → Přidat widget → Scriptable, vyber velikost. Pak podrž widget → Upravit widget → Script: Kubis Productive.
+          Klepni na <strong>Kopírovat token pro widget</strong>, pak podrž widget → Upravit widget a token vlož do pole GitHub token.
         </li>
       </ol>
-      <div class="radek" style={{ marginTop: 12, flexWrap: 'wrap', gap: 8 }}>
-        <button type="button" class="tl" disabled={!skript} onClick={kopiruj}>
-          <Copy size={18} /> {skript ? 'Kopírovat skript' : 'Načítám skript…'}
+      <div class="radek" style={{ marginTop: 12 }}>
+        <button type="button" class="tl" disabled={!token} onClick={kopiruj}>
+          <Copy size={18} /> Kopírovat token pro widget
         </button>
-        <a class="tl" href={WIDGET} target="_blank" rel="noopener">
-          <Download size={18} /> Otevřít skript
-        </a>
       </div>
+      {!token && <p class="napoveda">Token se dá zkopírovat, až ho tady nastavíš v Nastavení → Synchronizace.</p>}
       <p class="napoveda" style={{ marginBottom: 0 }}>
-        Data bere ze synchronizace a obnovuje se zhruba každých 15 minut (kdy přesně, rozhoduje iPhone). Bez internetu ukáže poslední stažený stav.
-        Klepnutí na widget otevře Kubis Productive.
+        S bezplatným Apple ID aplikace po 7 dnech přestane jít otevřít. Pak stačí iPhone připojit k Macu a znovu ji nainstalovat, data zůstanou.
       </p>
     </section>
   );
@@ -195,7 +182,7 @@ export function Hlidac() {
         </p>
       </section>
 
-      <WidgetKarta />
+      <IphoneKarta />
 
       <section class="karta" aria-labelledby="h-mac">
         <div class="karta-hlava">

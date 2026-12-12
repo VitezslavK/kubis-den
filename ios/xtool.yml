@@ -1,0 +1,8 @@
+version: 1
+bundleID: cz.kubis.productive
+product: KubisProductive
+infoPath: Support/App-Info.plist
+iconPath: Support/ikona.png
+extensions:
+  - product: KubisProductiveWidget
+    infoPath: Support/Widget-Info.plist
