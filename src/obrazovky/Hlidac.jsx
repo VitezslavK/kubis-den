@@ -74,7 +74,7 @@ function IphoneKarta() {
       </div>
       {!token && <p class="napoveda">Token se dá zkopírovat, až ho tady nastavíš v Nastavení → Synchronizace.</p>}
       <p class="napoveda" style={{ marginBottom: 0 }}>
-        S bezplatným Apple ID aplikace po 7 dnech přestane jít otevřít. Pak stačí iPhone připojit k Macu a znovu ji nainstalovat, data zůstanou.
+        S bezplatným Apple ID instalace platí 7 dní. Mac ji sám obnovuje přes Wi-Fi (ios/obnova.sh); když se to nedaří, upozorní tě, ať iPhone připojíš kabelem. Data zůstávají.
       </p>
     </section>
   );

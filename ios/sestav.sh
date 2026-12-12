@@ -6,7 +6,7 @@
 #   ./sestav.sh --simulator   sestaví pro iOS Simulator (podepsané ad-hoc)
 #
 # Předem jednou: `xtool setup` (přihlášení Apple ID, dělá uživatel sám).
-# S bezplatným Apple ID aplikace po 7 dnech přestane fungovat, pak stačí spustit znovu.
+# S bezplatným Apple ID aplikace po 7 dnech přestane fungovat; obnovu zařídí ./obnova.sh zapnout.
 #
 # xtool neumí vyrobit popis nastavení widgetu (Metadata.appintents), bez kterého
 # by nešel widgetu zadat GitHub token. Ten se proto vyrobí nástrojem z Xcode
@@ -73,5 +73,12 @@ case "$REZIM" in
     echo "Instaluji do iPhonu (musí být odemčený a připojený kabelem nebo přes Wi-Fi)…"
     xtool install "$APP"
     echo "Hotovo. Aplikace Kubis Productive je v iPhonu."
+    # Je-li zapnutá automatická obnova (obnova.sh), aktualizuje její kopii aplikace.
+    OBNOVA="$HOME/Library/Application Support/KubisProductive"
+    if [ -d "$OBNOVA" ]; then
+      rm -rf "$OBNOVA/KubisProductive.app" && cp -R "$APP" "$OBNOVA/KubisProductive.app"
+      cp obnova.sh "$OBNOVA/obnova.sh"
+      date +%s > "$OBNOVA/posledni-instalace"
+    fi
     ;;
 esac
