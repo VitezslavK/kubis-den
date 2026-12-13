@@ -115,6 +115,35 @@ export function Jidlo({ datum }) {
   );
 }
 
+// Jeden chod v řádku (v rozvrhu dne u ranního bloku): stav, kalorie a rychlé zapsání.
+export function ChodRychle({ datum, chod }) {
+  const d = useDen(datum);
+  const [pridat, setPridat] = useState(false);
+  const c = CHODY.find((x) => x.id === chod);
+  const polozky = d.jidla?.[chod] || [];
+  const s = soucet(polozky);
+  const hotovo = snezeno(d, chod);
+  return (
+    <div class="chod-rychle">
+      <Zaskrtavatko
+        hotovo={hotovo}
+        zmena={() => (polozky.length ? oznam('Snězeno je, protože má zapsané jídlo') : prepniSnezeno(datum, chod))}
+        popis={`Snědeno: ${c.nazev}`}
+      />
+      <div class="roste">
+        <div style={{ fontWeight: 650 }}>{c.nazev}</div>
+        <div class="male tlumene">
+          {polozky.length ? `${cislo(s.kcal)} kcal · ${polozky.map((p) => p.nazev).join(', ')}` : hotovo ? 'snědeno, bez zapsaných kalorií' : 'ještě nezapsaná'}
+        </div>
+      </div>
+      <button type="button" class="tl" onClick={() => setPridat(true)} aria-label={`Zapsat: ${c.nazev}`}>
+        <Plus size={16} aria-hidden="true" /> Zapsat
+      </button>
+      {pridat && <PridatPanel datum={datum} chod={chod} zavrit={() => setPridat(false)} />}
+    </div>
+  );
+}
+
 function CilPanel({ nast, setNast, zavrit }) {
   const [hodnota, setHodnota] = useState(String(nast.kcalCil || VYCHOZI_CIL));
   const ulozit = (e) => {

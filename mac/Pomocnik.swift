@@ -324,7 +324,7 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if reels && bundle == "com.apple.Safari" {
                 stav.reelsNe += 1
                 safari.presmeruj(na: "https://www.instagram.com/direct/inbox/")
-                upozorni("Reelsky ne", "Přesměroval jsem tě na zprávy. Za odolání máš 2 body.")
+                upozorni("Reelsky ne", "Přesměroval jsem tě na zprávy. Dobrá volba.")
             } else {
                 stav.igS += dt
                 if minuty(stav.igS) >= limitIG { vyhod(app, "Instagram na dnes stačilo", "Dnes máš za sebou \(hezkyCas(stav.igS)) z limitu \(limitIG) min.") }

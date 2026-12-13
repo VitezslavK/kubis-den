@@ -1,4 +1,4 @@
-import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed, Laptop, Smartphone, Copy } from 'lucide-preact';
+import { ShieldCheck, Download, Workflow, AlarmClock, CircleCheck, CircleDashed, Laptop, Smartphone, Copy, ChevronLeft } from 'lucide-preact';
 import { oznam } from '../komponenty.jsx';
 import { useKlic } from '../jadro/uloziste.js';
 import { hlidac, ZDROJE } from '../jadro/model.js';
@@ -88,6 +88,9 @@ export function Hlidac() {
           <div class="rukopis podnadpis">YouTube a Instagram na iPhonu i Macu</div>
           <h1>Hlídač</h1>
         </div>
+        <a class="tl" href="#/nastaveni">
+          <ChevronLeft size={18} aria-hidden="true" /> Nastavení
+        </a>
       </header>
 
       <section class="karta" aria-labelledby="h-stav">

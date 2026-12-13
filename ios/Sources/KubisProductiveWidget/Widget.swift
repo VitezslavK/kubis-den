@@ -2,7 +2,7 @@
 // Data si stahuje sám ze synchronizace (soukromé GitHub repo), jen je čte.
 // S bezplatným Apple účtem nemůže aplikace s widgetem sdílet data (App Groups
 // jsou jen pro placený účet), proto má widget vlastní nastavení s GitHub tokenem:
-// podržet widget → Upravit widget → vložit token (aplikace: Více → Hlídač → Kopírovat token).
+// podržet widget → Upravit widget → vložit token (aplikace: Nastavení → Hlídač → Kopírovat token).
 
 import AppIntents
 import SwiftUI
@@ -251,7 +251,7 @@ struct Radek: View {
 }
 
 let ZPRAVY: [Stav: (String, String)] = [
-    .bezTokenu: ("Vlož GitHub token", "Podrž widget → Upravit widget. Token zkopíruješ v aplikaci: Více → Hlídač."),
+    .bezTokenu: ("Vlož GitHub token", "Podrž widget → Upravit widget. Token zkopíruješ v aplikaci: Nastavení → Hlídač."),
     .spatnyToken: ("Token nefunguje", "Podrž widget → Upravit widget a vlož token znovu."),
     .bezDat: ("Zatím žádná data", "V aplikaci zapni Nastavení → Synchronizace."),
 ]

@@ -4,7 +4,7 @@
 // Knihovna Anthropic a zod se načítají až při prvním volání Clauda,
 // aby se aplikace otevírala rychle (a offline je to stejně k ničemu).
 import { ziskej } from './uloziste.js';
-import { KATEGORIE, KAT, socialniDne, navykyDne, serieNavyku, nactiDen, minutyPodleKategorii, bodyDne, celkemBodu, serie, VYCHOZI_AKADEMIE, VYCHOZI_VLAK } from './model.js';
+import { KATEGORIE, KAT, socialniDne, navykyDne, serieNavyku, nactiDen, minutyPodleKategorii, VYCHOZI_AKADEMIE, VYCHOZI_VLAK } from './model.js';
 import { dlouhyDen, posun, poslednichDni, cas, minuty } from './datum.js';
 
 export const VYCHOZI_MODEL = 'claude-opus-5-5';
@@ -73,7 +73,6 @@ export function kontext(cilovyDen) {
   if (d.trenink?.cviky?.length) radky.push(`\nTRÉNINK: ${d.trenink.nazev || 'gym'}, ${d.trenink.cviky.map((c) => c.nazev).join(', ')}`);
   if (d.denik.trim()) radky.push(`\nDENÍK:\n${d.denik.trim()}`);
   if (d.nalada) radky.push(`\nNálada: ${d.nalada}/5`);
-  radky.push(`\nBody dnes: ${bodyDne(d).b}, celkem k utracení: ${celkemBodu().zbyva}, série večerních plánů: ${serie()} dní.`);
 
   radky.push('\nPOSLEDNÍCH 7 DNÍ (produktivní / flákání):');
   for (const den of poslednichDni(7, dnesek)) {

@@ -1,6 +1,6 @@
 // Synchronizace mezi iPhonem a Macem přes soukromé GitHub repo.
 // Data se dělí do souborů: data/RRRR-MM.json (dny a rozhovory toho měsíce)
-// a data/zaklad.json (projekty, odměny, nastavení…). U každého klíče vyhrává
+// a data/zaklad.json (plány, rozvrh, nastavení…). U každého klíče vyhrává
 // novější verze (_t). Bez internetu se nic neděje, změny počkají.
 
 import { ziskej, uloz, zaznam, prevezmi, vsechnyKlice, priZmene } from './uloziste.js';

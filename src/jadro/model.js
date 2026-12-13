@@ -1,4 +1,4 @@
-// Kategorie času, struktura dne a výpočet bodů.
+// Kategorie, struktura dne, každodenní aktivity a data z hlídačů.
 import { ziskej, uloz, vsechnyKlice, zaznam } from './uloziste.js';
 import { posun, dnes } from './datum.js';
 
@@ -21,7 +21,10 @@ export const PRODUKTIVNI = KATEGORIE.filter((k) => k.vaha > 0).map((k) => k.id);
 export function prazdnyDen(datum) {
   return {
     datum,
-    plan: [], // { id, text, kat, cas: 'HH:MM' | '', min, hotovo, projektId? }
+    plan: [], // úkoly dne: { id, text, blok (id bloku rozvrhu), cas?, kat, hotovo }
+    bloky: null, // rozvrh upravený jen pro tenhle den (jinak platí šablona, viz rozvrh.js)
+    vlak: {}, // { [id bloku]: 'produktivne' | 'kamaradi' }
+    zapisy: {}, // { [id každodenní aktivity]: [{ id, text, kdy: 'HH:MM' }] }
     navyky: {}, // { [id každodenní aktivity]: true } = splněno
     navykyCas: {}, // { [id každodenní aktivity]: 'HH:MM' } = kdy ji ten den udělám (z večerního plánování)
     planHotovVecer: false, // plán vznikl při večerním plánování
@@ -130,65 +133,6 @@ export function serieNavyku(navykId, konec = dnes()) {
   return n;
 }
 
-// Body se počítají z dat, neukládají se, takže jsou na všech zařízeních stejné.
-export function bodyDne(den) {
-  let b = 0;
-  const rozpis = [];
-  const m = minutyPodleKategorii(den);
-  let zaCas = 0;
-  for (const [k, min] of Object.entries(m)) zaCas += (min / 10) * (KAT[k]?.vaha || 0);
-  zaCas = Math.round(zaCas);
-  if (zaCas) rozpis.push({ co: 'Čas', b: zaCas });
-  b += zaCas;
-  const plan = den.plan || [];
-  const hotovo = plan.filter((p) => p.hotovo).length;
-  if (hotovo) {
-    rozpis.push({ co: `Splněné aktivity na den (${hotovo}×)`, b: hotovo * 5 });
-    b += hotovo * 5;
-  }
-  if (plan.length >= 3 && hotovo === plan.length) {
-    rozpis.push({ co: 'Všechny aktivity na den splněny', b: 20 });
-    b += 20;
-  }
-  const navyky = den.datum ? navykyDne(den.datum) : [];
-  const splnene = navyky.filter((n) => den.navyky?.[n.id]).length;
-  if (splnene) {
-    rozpis.push({ co: `Každodenní aktivity (${splnene}×)`, b: splnene * 5 });
-    b += splnene * 5;
-  }
-  if (navyky.length >= 2 && splnene === navyky.length) {
-    rozpis.push({ co: 'Všechny každodenní aktivity', b: 10 });
-    b += 10;
-  }
-  if ((den.denik || '').trim().length >= 40) {
-    rozpis.push({ co: 'Deník', b: 5 });
-    b += 5;
-  }
-  if (den.trenink && den.trenink.cviky?.length) {
-    rozpis.push({ co: 'Trénink', b: 15 });
-    b += 15;
-  }
-  const soc = den.datum ? socialniDne(den.datum) : null;
-  if (soc) {
-    const minus = -Math.round((soc.youtube + soc.instagram) / 10);
-    if (minus) {
-      rozpis.push({ co: 'YouTube a Instagram', b: minus });
-      b += minus;
-    }
-    if (soc.reelsNe) {
-      rozpis.push({ co: `Odolal jsi reelskám (${soc.reelsNe}×)`, b: soc.reelsNe * 2 });
-      b += soc.reelsNe * 2;
-    }
-  }
-  return { b, rozpis };
-}
-
-// Bonus za večerní plánování patří dni, ve kterém se plánovalo (den před plánem).
-export function bonusPlanovani(datum) {
-  const zitrek = nactiDen(posun(datum, 1));
-  return zitrek.planHotovVecer ? 10 : 0;
-}
-
 export function vsechnyDny() {
   return vsechnyKlice()
     .filter((k) => k.startsWith('den:'))
@@ -196,64 +140,10 @@ export function vsechnyDny() {
     .sort();
 }
 
-// Dny, ze kterých přišla data z hlídačů (i když se v aplikaci nic nezapsalo).
-function dnyHlidacu() {
-  const out = new Set();
-  for (const { klic } of ZDROJE) {
-    const h = hlidac(klic);
-    if (!h) continue;
-    if (h.datum) out.add(h.datum);
-    for (const radek of String(h.historie || '').split('\n')) {
-      const d = radek.split(';')[0];
-      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out.add(d);
-    }
-    for (const d of Object.keys(h.aplikace_historie || {})) out.add(d);
-  }
-  return out;
-}
-
-export function celkemBodu() {
-  let s = 0;
-  const dny = vsechnyDny();
-  // I den bez vlastního záznamu dostane bonus, když se z něj plánoval zítřek.
-  const naplanovano = dny.filter((d) => nactiDen(d).planHotovVecer).map((d) => posun(d, -1));
-  for (const d of new Set([...dny, ...dnyHlidacu(), ...naplanovano])) {
-    if (d > dnes()) continue;
-    s += bodyDne(nactiDen(d)).b + bonusPlanovani(d);
-  }
-  const utraceno = (ziskej('odmeny', VYCHOZI_ODMENY).vybrano || []).reduce((a, x) => a + x.cena, 0);
-  return { ziskano: s, utraceno, zbyva: s - utraceno };
-}
-
-export function serie() {
-  // Kolik dní v řadě mělo večerní plán. Počítá se od zítřka (dnešní večerní plán
-  // sérii prodlouží hned), jinak od dneška nebo včerejška.
-  let n = 0;
-  let d = posun(dnes(), 1);
-  if (!nactiDen(d).planHotovVecer) d = dnes();
-  if (!nactiDen(d).planHotovVecer) d = posun(d, -1);
-  while (nactiDen(d).planHotovVecer) {
-    n++;
-    d = posun(d, -1);
-  }
-  return n;
-}
-
-export const VYCHOZI_ODMENY = {
-  katalog: [
-    { id: 'o1', nazev: 'Epizoda seriálu', cena: 60 },
-    { id: 'o2', nazev: 'Hodina hraní', cena: 100 },
-    { id: 'o3', nazev: 'Oblíbené jídlo venku', cena: 250 },
-    { id: 'o4', nazev: 'Volný večer bez plánu', cena: 400 },
-  ],
-  vybrano: [], // { id, odmenaId, nazev, cena, kdy }
-};
-
 export const VYCHOZI_VLAK = {
   napady: [
     { id: 'v1', text: 'Lekce z Claude Akademie', min: 20, kat: 'akademie' },
     { id: 'v2', text: 'Kartičky a opakování z Akademie', min: 10, kat: 'akademie' },
-    { id: 'v3', text: 'Rozepsat deník a zhodnotit den', min: 10, kat: 'jine' },
     { id: 'v4', text: 'Promyslet další krok na webu', min: 15, kat: 'weby' },
     { id: 'v5', text: 'Číst knihu nebo článek', min: 20, kat: 'odpocinek' },
   ],
@@ -263,11 +153,3 @@ export const VYCHOZI_AKADEMIE = {
   odkaz: '', // odkaz na tvou Claude Akademii, nastavuje se v aplikaci
   ulohy: [], // { id, text, hotovo, kdy }
 };
-
-export function minutyProjektu(projektId) {
-  let s = 0;
-  for (const d of vsechnyDny()) {
-    for (const z of nactiDen(d).zaznamy) if (z.projektId === projektId) s += delkaMin(z);
-  }
-  return s;
-}

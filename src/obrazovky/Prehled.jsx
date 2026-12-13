@@ -1,166 +1,107 @@
+// Přehled: jak se daří ve všem, co aplikace sleduje. Grafy po dnech za 7, 30 nebo 90 dní.
+// Barvy grafů (--graf-1 … --graf-4) jsou ověřené validátorem palety pro tmavé pozadí
+// (barvoslepost, kontrast); pořadí je pevné: první řada vždy --graf-1, druhá --graf-2.
 import { useState } from 'preact/hooks';
-import { Gift, Plus, Flame, Trophy, ChartColumn, ChevronRight, Smartphone, Repeat, Check, X } from 'lucide-preact';
-import { useKlic, useKlice, id } from '../jadro/uloziste.js';
-import { KATEGORIE, KAT, nactiDen, klicDne, minutyPodleKategorii, bodyDne, bonusPlanovani, celkemBodu, serie, PRODUKTIVNI, VYCHOZI_ODMENY, socialniDne, navykyDne, serieNavyku } from '../jadro/model.js';
-import { poslednichDni, posun, dnes, nazevDne, minuty, hezkyDen } from '../jadro/datum.js';
-import { Tecka, Smazat, Panel, oznam } from '../komponenty.jsx';
+import { Repeat, ListChecks, Utensils, Smartphone, Dumbbell, TrainFront, Laptop, Flame, TrendingUp, TrendingDown } from 'lucide-preact';
+import { useKlice } from '../jadro/uloziste.js';
+import { rada, souhrn, podleAktivit, aplikaceZaObdobi, predchozi } from '../jadro/prehled.js';
+import { cil, CHODY } from '../jadro/jidlo.js';
+import { nazevDne, hezkyDen, minuty } from '../jadro/datum.js';
 
-function Tyden({ dny }) {
-  const data = dny.map((d) => ({ d, m: minutyPodleKategorii(nactiDen(d)) }));
-  const max = Math.max(60, ...data.map((x) => Object.values(x.m).reduce((a, b) => a + b, 0)));
-  const pouzite = KATEGORIE.filter((k) => data.some((x) => x.m[k.id]));
+const cislo = (x) => Math.round(x).toLocaleString('cs-CZ');
+const kratce = (d) => `${Number(d.slice(8))}.${Number(d.slice(5, 7))}.`;
+
+function Zmena({ ted, predtim, mensiJeLepsi = false, jednotka = ' %' }) {
+  if (ted == null || predtim == null) return null;
+  const r = Math.round(ted - predtim);
+  if (!r) return <div class="zmena">stejně jako předtím</div>;
+  const lepsi = mensiJeLepsi ? r < 0 : r > 0;
+  const Ikona = r > 0 ? TrendingUp : TrendingDown;
   return (
-    <section class="karta" aria-labelledby="tyden-nadpis">
-      <div class="karta-hlava">
-        <h2 id="tyden-nadpis">Posledních 7 dní</h2>
-      </div>
-      {pouzite.length === 0 ? (
-        <p class="prazdne">Až začneš zapisovat čas, uvidíš tu graf týdne.</p>
-      ) : (
-        <>
-          <div class="sloupce" role="img" aria-label="Čas podle kategorií za posledních 7 dní">
-            {data.map((x) => (
-              <div class="sloupec-graf" title={hezkyDen(x.d)}>
-                {pouzite.map((k) =>
-                  x.m[k.id] ? <div style={{ height: `${(x.m[k.id] / max) * 100}%`, background: `var(--k-${k.id})`, borderTop: '1px solid var(--povrch)' }} title={`${k.nazev}: ${minuty(x.m[k.id])}`} /> : null
-                )}
-              </div>
-            ))}
-          </div>
-          <div class="osa" aria-hidden="true">
-            {data.map((x) => (
-              <span>{nazevDne(x.d).slice(0, 2)}</span>
-            ))}
-          </div>
-          <div class="legenda">
-            {pouzite.map((k) => (
-              <span>
-                <Tecka kat={k.id} /> {k.nazev}
-              </span>
-            ))}
-          </div>
-          <details style={{ marginTop: 12 }}>
-            <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
-              Zobrazit jako tabulku
-            </summary>
-            <table class="serie male">
-              <thead>
-                <tr>
-                  <th scope="col">Den</th>
-                  {pouzite.map((k) => (
-                    <th scope="col">{k.nazev}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((x) => (
-                  <tr>
-                    <th scope="row">{hezkyDen(x.d)}</th>
-                    {pouzite.map((k) => (
-                      <td>{x.m[k.id] ? Math.round(x.m[k.id]) : ''}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </>
-      )}
-    </section>
+    <div class={`zmena ${lepsi ? 'dobre' : 'spatne'}`}>
+      <Ikona size={14} aria-hidden="true" /> {r > 0 ? '+' : ''}
+      {cislo(r)}
+      {jednotka} oproti předtím
+    </div>
   );
 }
 
-// YouTube a Instagram po dnech za 30 dní: skládané sloupce, data z hlídačů na iPhonu a Macu.
-function GrafSocialni() {
-  useKlice(['hlidac:telefon', 'hlidac:mac']);
+// Sloupcový graf po dnech. serie = [{ klic, nazev, barva }] se skládají na sebe.
+// zbytek = klíč hodnoty, která se doplní šedě do celku (třeba nesplněné úkoly).
+function GrafDnu({ id, nadpis, Ikona, r, serie, zbytek, cilHodnota, format = cislo, popis, prazdne, jednotka = '' }) {
   const [vybrany, setVybrany] = useState(null);
-  const data = poslednichDni(30).map((d) => {
-    const s = socialniDne(d);
-    const yt = s?.youtube || 0;
-    const ig = s?.instagram || 0;
-    const nadLimitem = !!s && ((s.limitYT && yt >= s.limitYT) || (s.limitIG && ig >= s.limitIG));
-    return { d, yt, ig, s, nadLimitem };
-  });
-  const sDaty = data.filter((x) => x.s);
-  const max = Math.max(30, ...data.map((x) => x.yt + x.ig));
-  const celkem = data.reduce((a, x) => a + x.yt + x.ig, 0);
-  const nadLimitem = data.filter((x) => x.nadLimitem).length;
-  const info = vybrany !== null ? data[vybrany] : null;
-
+  const celek = (x) => serie.reduce((a, s) => a + (x[s.klic] || 0), 0) + (zbytek ? x[zbytek] || 0 : 0);
+  const max = Math.max(1, cilHodnota || 0, ...r.map(celek)) * 1.08;
+  const nic = r.every((x) => !celek(x));
+  const info = vybrany !== null ? r[vybrany] : null;
+  const popisOsy = (x, i) => {
+    if (r.length <= 7) return nazevDne(x.d).slice(0, 2);
+    const krok = r.length <= 31 ? 5 : 15;
+    return (r.length - 1 - i) % krok === 0 ? kratce(x.d) : '';
+  };
   return (
-    <section class="karta" aria-labelledby="soc30-nadpis">
+    <section class="karta" aria-labelledby={id}>
       <div class="karta-hlava">
-        <h2 id="soc30-nadpis">
-          <Smartphone size={20} aria-hidden="true" /> YouTube a Instagram za 30 dní
+        <h2 id={id}>
+          <Ikona size={20} aria-hidden="true" /> {nadpis}
         </h2>
       </div>
-      {!sDaty.length ? (
-        <p class="prazdne">
-          Zatím žádná data. Nastav hlídač na iPhonu a pomocníka na Macu ve <a href="#/hlidac">Více → Hlídač</a>.
-        </p>
+      {(serie.length > 1 || zbytek || cilHodnota) && (
+        <div class="legenda" style={{ marginTop: 0, marginBottom: 10 }}>
+          {serie.map((s) => (
+            <span>
+              <span class="znacka" style={{ background: s.barva }} /> {s.nazev}
+            </span>
+          ))}
+          {zbytek && (
+            <span>
+              <span class="znacka" style={{ background: 'var(--graf-zbytek)' }} /> {zbytek === 'zbyvaUkolu' ? 'nesplněno' : 'zbývá'}
+            </span>
+          )}
+          {cilHodnota && (
+            <span>
+              <span class="znacka cara" /> cíl {format(cilHodnota)}
+              {jednotka}
+            </span>
+          )}
+        </div>
+      )}
+      {nic ? (
+        <p class="prazdne">{prazdne}</p>
       ) : (
         <>
-          <p class="male" style={{ marginTop: 0 }}>
-            Celkem <strong>{minuty(celkem)}</strong>, průměrně <strong>{minuty(celkem / sDaty.length)}</strong> za den s daty
-            {nadLimitem > 0 ? (
-              <>
-                , limit překročen <strong>{nadLimitem}×</strong>
-              </>
-            ) : (
-              ', limit ani jednou nepřekročen'
-            )}
-            .
-          </p>
-          <div class="legenda" style={{ marginTop: 0, marginBottom: 12 }}>
-            <span>
-              <span class="znacka" style={{ background: 'var(--graf-youtube)' }} /> YouTube
+          <div class="g-graf" style={{ '--sloupcu': r.length, '--mezera': r.length > 31 ? '1px' : '3px', gridTemplateColumns: `repeat(${r.length}, minmax(0, 1fr))` }} onMouseLeave={() => setVybrany(null)}>
+            <span class="g-max male tlumene cisla" aria-hidden="true">
+              {format(max / 1.08)}
+              {jednotka}
             </span>
-            <span>
-              <span class="znacka" style={{ background: 'var(--graf-instagram)' }} /> Instagram
-            </span>
-          </div>
-          <div class="sloupky" style={{ '--sloupcu': data.length }} onMouseLeave={() => setVybrany(null)}>
-            {data.map((x, i) => (
+            {cilHodnota ? <span class="g-cil" style={{ bottom: `${(cilHodnota / max) * 100}%` }} aria-hidden="true" /> : null}
+            {r.map((x, i) => (
               <button
                 type="button"
-                class={`sloupky-den ${vybrany === i ? 'vybrany' : ''}`}
-                aria-label={`${hezkyDen(x.d)}: YouTube ${minuty(x.yt)}, Instagram ${minuty(x.ig)}${x.nadLimitem ? ', nad limitem' : ''}`}
+                class={`g-den ${vybrany === i ? 'vybrany' : ''}`}
+                aria-label={`${hezkyDen(x.d)}: ${popis(x)}`}
                 onMouseEnter={() => setVybrany(i)}
                 onFocus={() => setVybrany(i)}
                 onClick={() => setVybrany(i)}
               >
-                <span class="sloupky-stack" style={{ height: `${((x.yt + x.ig) / max) * 100}%` }}>
-                  {x.yt > 0 && <span style={{ flexGrow: x.yt, background: 'var(--graf-youtube)' }} />}
-                  {x.ig > 0 && <span style={{ flexGrow: x.ig, background: 'var(--graf-instagram)' }} />}
+                <span class="g-stoh" style={{ height: `${(celek(x) / max) * 100}%` }}>
+                  {zbytek && x[zbytek] > 0 && <span style={{ flexGrow: x[zbytek], background: 'var(--graf-zbytek)' }} />}
+                  {[...serie].reverse().map((s) => (x[s.klic] > 0 ? <span style={{ flexGrow: x[s.klic], background: s.barva }} /> : null))}
                 </span>
               </button>
             ))}
           </div>
-          <div class="osa" aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${data.length}, 1fr)`, gap: '2px' }}>
-            {data.map((x, i) => (
-              <span>{i % 5 === 0 || i === data.length - 1 ? x.d.slice(8).replace(/^0/, '') + '.' : ''}</span>
+          <div class="osa" aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${r.length}, minmax(0, 1fr))`, gap: r.length > 31 ? '1px' : '3px' }}>
+            {r.map((x, i) => (
+              <span>{popisOsy(x, i)}</span>
             ))}
           </div>
           <div class="graf-info" aria-live="polite">
             {info ? (
               <>
                 <strong>{hezkyDen(info.d)}</strong>
-                {info.s ? (
-                  <>
-                    <span>
-                      <span class="znacka" style={{ background: 'var(--graf-youtube)' }} /> YouTube {minuty(info.yt)}
-                      {info.s.limitYT ? ` z ${minuty(info.s.limitYT)}` : ''}
-                    </span>
-                    <span>
-                      <span class="znacka" style={{ background: 'var(--graf-instagram)' }} /> Instagram {minuty(info.ig)}
-                      {info.s.limitIG ? ` z ${minuty(info.s.limitIG)}` : ''}
-                    </span>
-                    {info.s.reelsNe > 0 && <span>reelsky ne {info.s.reelsNe}×</span>}
-                    {info.nadLimitem && <strong style={{ color: 'var(--nebezpeci)' }}>nad limitem</strong>}
-                  </>
-                ) : (
-                  <span class="tlumene">bez dat z hlídačů</span>
-                )}
+                <span>{popis(info)}</span>
               </>
             ) : (
               <span class="tlumene">Najeď nebo klepni na den pro podrobnosti.</span>
@@ -174,18 +115,14 @@ function GrafSocialni() {
               <thead>
                 <tr>
                   <th scope="col">Den</th>
-                  <th scope="col">YouTube</th>
-                  <th scope="col">Instagram</th>
-                  <th scope="col">Limit</th>
+                  <th scope="col">Hodnota</th>
                 </tr>
               </thead>
               <tbody>
-                {sDaty.map((x) => (
+                {[...r].reverse().map((x) => (
                   <tr>
                     <th scope="row">{hezkyDen(x.d)}</th>
-                    <td>{minuty(x.yt)}</td>
-                    <td>{minuty(x.ig)}</td>
-                    <td>{x.nadLimitem ? 'překročen' : 'v pořádku'}</td>
+                    <td>{popis(x)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -197,307 +134,252 @@ function GrafSocialni() {
   );
 }
 
-// Každodenní aktivity za posledních 7 dní: řádek = aktivita, sloupec = den.
-// Dnešek, který ještě není splněný, se nepočítá jako vynechaný.
-function tydenNavyku(dny) {
-  const vsechny = [];
-  const bunky = {};
-  let splneno = 0;
-  let celkem = 0;
-  for (const d of dny) {
-    const den = nactiDen(d);
-    for (const n of navykyDne(d)) {
-      if (!vsechny.some((x) => x.id === n.id)) vsechny.push(n);
-      const hotovo = !!den.navyky?.[n.id];
-      const stav = hotovo ? 'hotovo' : d === dnes() ? 'ceka' : 'vynechano';
-      bunky[`${n.id}|${d}`] = stav;
-      if (hotovo) splneno++;
-      if (stav !== 'ceka') celkem++;
-    }
-  }
-  return { navyky: vsechny, bunky, splneno, celkem };
-}
-
-const POPIS_STAVU = { hotovo: 'splněno', vynechano: 'nesplněno', ceka: 'dnes ještě zbývá' };
-
-function NavykyTyden({ dny, t }) {
-  if (!t.navyky.length) {
-    return (
-      <section class="karta" aria-labelledby="navyky-tyden-nadpis">
-        <div class="karta-hlava">
-          <h2 id="navyky-tyden-nadpis">
-            <Repeat size={20} aria-hidden="true" /> Každodenní aktivity
-          </h2>
-        </div>
-        <p class="prazdne">
-          Zatím žádné. Přidej si je na obrazovce <a href="#/dnes">Dnes</a>.
-        </p>
-      </section>
-    );
-  }
+// Vodorovné pruhy: [{ nazev, hodnota, max, text, barva? }]
+function Pruhy({ polozky }) {
   return (
-    <section class="karta" aria-labelledby="navyky-tyden-nadpis">
-      <div class="karta-hlava">
-        <h2 id="navyky-tyden-nadpis">
-          <Repeat size={20} aria-hidden="true" /> Každodenní aktivity
-        </h2>
-        <span class="male tlumene cisla">
-          {t.splneno} z {t.celkem}
-        </span>
-      </div>
-      <table class="navyky-tyden">
-        <caption class="sr-only">Splnění každodenních aktivit za posledních 7 dní</caption>
-        <thead>
-          <tr>
-            <th scope="col">
-              <span class="sr-only">Aktivita</span>
-            </th>
-            {dny.map((d) => (
-              <th scope="col" class={d === dnes() ? 'dnes' : ''}>
-                <abbr title={hezkyDen(d)}>{nazevDne(d).slice(0, 2)}</abbr>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {t.navyky.map((n) => {
-            const s = serieNavyku(n.id);
-            return (
-              <tr>
-                <th scope="row">
-                  <span class="navyky-tyden-nazev">{n.nazev}</span>
-                  {s > 0 && (
-                    <span class="male tlumene cisla navyky-tyden-serie">
-                      <Flame size={13} aria-hidden="true" /> {s} {s === 1 ? 'den' : s < 5 ? 'dny' : 'dní'} v řadě
-                    </span>
-                  )}
-                </th>
-                {dny.map((d) => {
-                  const stav = t.bunky[`${n.id}|${d}`];
-                  return (
-                    <td>
-                      {stav ? (
-                        <span class={`navyky-bunka ${stav}`} title={`${hezkyDen(d)}: ${POPIS_STAVU[stav]}`}>
-                          {stav === 'hotovo' && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-                          {stav === 'vynechano' && <X size={14} aria-hidden="true" />}
-                          <span class="sr-only">{POPIS_STAVU[stav]}</span>
-                        </span>
-                      ) : (
-                        <span class="navyky-bunka mimo" title={`${hezkyDen(d)}: aktivita ještě nebyla`}>
-                          <span class="sr-only">aktivita ještě nebyla</span>
-                        </span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-function Odmeny() {
-  const [odmeny, setOdmeny] = useKlic('odmeny', VYCHOZI_ODMENY);
-  const [novaPanel, setNovaPanel] = useState(false);
-  const [nazev, setNazev] = useState('');
-  const [cena, setCena] = useState(100);
-  const body = celkemBodu();
-  const vybrat = (o) => {
-    if (body.zbyva < o.cena) return;
-    if (!confirm(`Vybrat odměnu „${o.nazev}“ za ${o.cena} bodů?`)) return;
-    setOdmeny({ ...odmeny, vybrano: [...odmeny.vybrano, { id: id(), odmenaId: o.id, nazev: o.nazev, cena: o.cena, kdy: Date.now() }] });
-    oznam(`Užij si to: ${o.nazev}`);
-  };
-  return (
-    <section class="karta" aria-labelledby="odmeny-nadpis">
-      <div class="karta-hlava">
-        <h2 id="odmeny-nadpis">
-          <Gift size={20} aria-hidden="true" /> Odměny
-        </h2>
-        <button type="button" class="tl" onClick={() => setNovaPanel(true)}>
-          <Plus size={18} /> Nová
-        </button>
-      </div>
-      <ul class="seznam">
-        {odmeny.katalog.map((o) => {
-          const lze = body.zbyva >= o.cena;
-          return (
-            <li key={o.id}>
-              <div class="roste">
-                <div style={{ fontWeight: 650 }}>{o.nazev}</div>
-                <div class="male tlumene cisla">
-                  {o.cena} bodů{!lze && ` · chybí ${o.cena - body.zbyva}`}
-                </div>
-              </div>
-              <button type="button" class={`tl ${lze ? 'zelene' : ''}`} disabled={!lze} onClick={() => vybrat(o)}>
-                Vybrat
-              </button>
-              <Smazat popis={`Smazat odměnu ${o.nazev}`} akce={() => confirm(`Smazat odměnu „${o.nazev}“?`) && setOdmeny({ ...odmeny, katalog: odmeny.katalog.filter((x) => x.id !== o.id) })} />
-            </li>
-          );
-        })}
-      </ul>
-      {odmeny.vybrano.length > 0 && (
-        <details style={{ marginTop: 12 }}>
-          <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
-            Vybrané odměny ({odmeny.vybrano.length})
-          </summary>
-          <ul class="seznam">
-            {[...odmeny.vybrano].reverse().map((v) => (
-              <li>
-                <span class="roste">{v.nazev}</span>
-                <span class="male tlumene cisla">
-                  −{v.cena} · {new Date(v.kdy).toLocaleDateString('cs-CZ')}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {novaPanel && (
-        <Panel nadpis="Nová odměna" zavrit={() => setNovaPanel(false)}>
-          <div class="sloupec">
-            <label class="pole">
-              <span>Odměna</span>
-              <input class="vstup" value={nazev} onInput={(e) => setNazev(e.target.value)} placeholder="Třeba: nové tričko do gymu" />
-            </label>
-            <label class="pole">
-              <span>Cena v bodech</span>
-              <input class="vstup" type="number" inputMode="numeric" min="10" step="10" value={cena} onInput={(e) => setCena(Number(e.target.value))} />
-            </label>
-            <p class="napoveda">Pro představu: hodina práce na webu je asi 6 bodů, splněný úkol z plánu 5 bodů, trénink 15 bodů.</p>
-            <button
-              type="button"
-              class="tl hlavni"
-              disabled={!nazev.trim() || !(cena > 0)}
-              onClick={() => {
-                setOdmeny({ ...odmeny, katalog: [...odmeny.katalog, { id: id(), nazev: nazev.trim(), cena }] });
-                setNazev('');
-                setNovaPanel(false);
-              }}
-            >
-              Přidat
-            </button>
+    <ul class="pruhy-h">
+      {polozky.map((p) => (
+        <li>
+          <div class="radek mezera male">
+            <span style={{ fontWeight: 650 }}>{p.nazev}</span>
+            <span class="cisla tlumene">{p.text}</span>
           </div>
-        </Panel>
+          <div class="pruh-h" aria-hidden="true">
+            <span style={{ width: `${p.max && p.hodnota ? Math.max(1.5, (p.hodnota / p.max) * 100) : 0}%`, background: p.barva || 'var(--graf-1)' }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Aktivity({ r }) {
+  const akt = podleAktivit(r);
+  const ukaz = r.slice(-30);
+  return (
+    <section class="karta" aria-labelledby="pr-akt">
+      <div class="karta-hlava">
+        <h2 id="pr-akt">
+          <Flame size={20} aria-hidden="true" /> Jednotlivé aktivity
+        </h2>
+      </div>
+      {akt.length === 0 ? (
+        <p class="prazdne">Až si v Dnes nastavíš každodenní aktivity, uvidíš tu, jak se daří každé zvlášť.</p>
+      ) : (
+        <div class="sloupec" style={{ gap: 16 }}>
+          {akt.map((a) => (
+            <div>
+              <div class="radek mezera male">
+                <span style={{ fontWeight: 700 }}>{a.nazev}</span>
+                <span class="cisla tlumene">
+                  {a.hotovo}/{a.dni} · {a.procento} %
+                </span>
+              </div>
+              <div class="pruh-h" aria-hidden="true">
+                <span style={{ width: `${a.procento ? Math.max(1.5, a.procento) : 0}%` }} />
+              </div>
+              <div class="historie-tecky siroke" role="img" aria-label={`${a.nazev}: posledních ${ukaz.length} dní`} style={{ marginTop: 6, '--n': ukaz.length }}>
+                {ukaz.map((x) => {
+                  const n = x.navyky.find((q) => q.id === a.id);
+                  return <span class={!n ? 'pred' : n.splneno ? 'ok' : ''} title={`${hezkyDen(x.d)}: ${!n ? 'neplatila' : n.splneno ? 'splněno' : 'nesplněno'}`} />;
+                })}
+              </div>
+              <div class="male tlumene" style={{ marginTop: 4 }}>
+                Teď {a.serie} {a.serie === 1 ? 'den' : a.serie > 1 && a.serie < 5 ? 'dny' : 'dní'} v řadě · nejdelší série v období {a.nejdelsi}
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   );
 }
+
+const DELKY = [7, 30, 90];
 
 export function Prehled() {
-  const dny = poslednichDni(7);
-  useKlice([...dny.map(klicDne), klicDne(posun(dnes(), 1)), 'odmeny', 'hlidac:telefon', 'hlidac:mac', 'navyky']);
-  const body = celkemBodu();
-  const navykyT = tydenNavyku(dny);
-  let prod = 0;
-  let flak = 0;
-  let bodyTyden = 0;
-  let socialni = 0;
-  let reelsNe = 0;
-  for (const d of dny) {
-    const den = nactiDen(d);
-    const m = minutyPodleKategorii(den);
-    prod += PRODUKTIVNI.reduce((s, k) => s + (m[k] || 0), 0);
-    flak += m.flakani || 0;
-    bodyTyden += bodyDne(den).b + bonusPlanovani(d);
-    const soc = socialniDne(d);
-    if (soc) {
-      socialni += soc.youtube + soc.instagram;
-      reelsNe += soc.reelsNe;
-    }
-  }
+  useKlice(['navyky', 'hlidac:telefon', 'hlidac:mac', 'nastaveni', 'rozvrh']);
+  const [delka, setDelka] = useState(7);
+  const r = rada(delka);
+  useKlice(r.map((x) => `den:${x.d}`));
+  const s = souhrn(r);
+  const p = souhrn(predchozi(delka));
+  const kcalCil = cil();
+  const g = r.map((x) => ({ ...x, zbyvaNavyku: x.navykyCelkem - x.navykyHotovo, zbyvaUkolu: x.ukolu - x.ukoluHotovo }));
+  const apps = aplikaceZaObdobi(r);
+  const obdobi = delka === 7 ? 'týden' : `${delka} dní`;
+
   return (
     <>
       <header class="hlavicka">
         <div>
-          <div class="rukopis podnadpis">Jak mi to jde</div>
+          <div class="rukopis podnadpis">Jak se mi daří</div>
           <h1>Přehled</h1>
         </div>
       </header>
-      <div class="dlazdice">
+
+      <div class="cipy" role="group" aria-label="Období" style={{ marginBottom: 16 }}>
+        {DELKY.map((d) => (
+          <button type="button" class="cip" aria-pressed={delka === d} onClick={() => setDelka(d)}>
+            {d === 7 ? 'Týden' : `${d} dní`}
+          </button>
+        ))}
+      </div>
+
+      <div class="dlazdice souhrn">
         <div>
-          <div class="popisek">Produktivně za týden</div>
-          <div class="hodnota">{minuty(prod)}</div>
+          <div class="popisek">Každodenní aktivity</div>
+          <div class="hodnota">{s.navyky == null ? '–' : `${s.navyky} %`}</div>
+          <Zmena ted={s.navyky} predtim={p.navyky} />
         </div>
         <div>
-          <div class="popisek">Flákání za týden</div>
-          <div class="hodnota" style={{ color: flak > 0 ? 'var(--k-flakani)' : undefined }}>
-            {minuty(flak)}
+          <div class="popisek">Úkoly dne</div>
+          <div class="hodnota">{s.ukoly == null ? '–' : `${s.ukoly} %`}</div>
+          <Zmena ted={s.ukoly} predtim={p.ukoly} />
+        </div>
+        <div>
+          <div class="popisek">Dny se 4 jídly</div>
+          <div class="hodnota">
+            {s.dny4Jidla}/{s.dni}
           </div>
+          <Zmena ted={s.dny4Jidla} predtim={p.dny4Jidla} jednotka=" dní" />
         </div>
         <div>
-          <div class="popisek">YouTube + Instagram za týden</div>
-          <div class="hodnota">{minuty(socialni)}</div>
-          {reelsNe > 0 && <div class="popisek">reelsky ne {reelsNe}×</div>}
+          <div class="popisek">Průměr kcal</div>
+          <div class="hodnota">{s.prumerKcal == null ? '–' : cislo(s.prumerKcal)}</div>
+          {s.prumerKcal != null && <div class="zmena">cíl {cislo(kcalCil)}</div>}
         </div>
         <div>
-          <div class="popisek radek" style={{ gap: 4 }}>
-            <Trophy size={14} aria-hidden="true" /> Body za týden
-          </div>
-          <div class="hodnota">{bodyTyden}</div>
+          <div class="popisek">YouTube + Instagram</div>
+          <div class="hodnota">{s.socialniPrumer == null ? '–' : minuty(s.socialniPrumer)}</div>
+          {s.socialniPrumer != null && <div class="zmena">průměrně za den</div>}
+          <Zmena ted={s.socialniPrumer} predtim={p.socialniPrumer} mensiJeLepsi jednotka=" min" />
         </div>
-        {navykyT.celkem > 0 && (
-          <div>
-            <div class="popisek radek" style={{ gap: 4 }}>
-              <Repeat size={14} aria-hidden="true" /> Každodenní za týden
+        <div>
+          <div class="popisek">Tréninky</div>
+          <div class="hodnota">{s.treninku}×</div>
+          <Zmena ted={s.treninku} predtim={p.treninku} jednotka="×" />
+        </div>
+      </div>
+
+      <GrafDnu
+        id="pr-navyky"
+        nadpis="Každodenní aktivity po dnech"
+        Ikona={Repeat}
+        r={g}
+        serie={[{ klic: 'navykyHotovo', nazev: 'splněno', barva: 'var(--graf-1)' }]}
+        zbytek="zbyvaNavyku"
+        popis={(x) => (x.navykyCelkem ? `splněno ${x.navykyHotovo} z ${x.navykyCelkem}` : 'žádné aktivity')}
+        prazdne="Za tohle období zatím žádné každodenní aktivity."
+      />
+
+      <Aktivity r={r} />
+
+      <GrafDnu
+        id="pr-ukoly"
+        nadpis="Úkoly v Můj den"
+        Ikona={ListChecks}
+        r={g}
+        serie={[{ klic: 'ukoluHotovo', nazev: 'hotovo', barva: 'var(--graf-1)' }]}
+        zbytek="zbyvaUkolu"
+        popis={(x) => (x.ukolu ? `hotovo ${x.ukoluHotovo} z ${x.ukolu}` : 'žádné úkoly')}
+        prazdne="Za tohle období žádné úkoly. Piš si je do bloků v Můj den."
+      />
+
+      <GrafDnu
+        id="pr-kcal"
+        nadpis="Kalorie po dnech"
+        Ikona={Utensils}
+        r={r}
+        serie={[{ klic: 'kcal', nazev: 'kcal', barva: 'var(--graf-1)' }]}
+        cilHodnota={kcalCil}
+        jednotka=" kcal"
+        popis={(x) => `${cislo(x.kcal)} kcal · ${x.jidel} ze ${CHODY.length} jídel${x.zapsanoJidlo ? ` · B ${cislo(x.b)} g, S ${cislo(x.s)} g, T ${cislo(x.t)} g` : ''}`}
+        prazdne="Za tohle období žádné zapsané jídlo."
+      />
+
+      <section class="karta" aria-labelledby="pr-jidla">
+        <div class="karta-hlava">
+          <h2 id="pr-jidla">
+            <Utensils size={20} aria-hidden="true" /> Jídla a živiny
+          </h2>
+        </div>
+        <Pruhy
+          polozky={[
+            { nazev: 'Dny se všemi 4 jídly', hodnota: s.dny4Jidla, max: s.dni, text: `${s.dny4Jidla} z ${s.dni}` },
+            { nazev: 'Průměrně jídel za den', hodnota: s.prumerJidel, max: CHODY.length, text: `${s.prumerJidel.toFixed(1).replace('.', ',')} ze 4` },
+            { nazev: 'Dny v cíli kalorií (±10 %)', hodnota: s.dnyVCili, max: s.dnySJidlem || 1, text: `${s.dnyVCili} z ${s.dnySJidlem} se zapsaným jídlem` },
+          ]}
+        />
+        {s.prumerKcal != null && (
+          <div class="makra cisla">
+            <div>
+              <span>Bílkoviny Ø</span>
+              <strong>{cislo(s.prumerB)} g</strong>
             </div>
-            <div class="hodnota">{Math.round((navykyT.splneno / navykyT.celkem) * 100)} %</div>
-            <div class="popisek">
-              {navykyT.splneno} z {navykyT.celkem} splněno
+            <div>
+              <span>Sacharidy Ø</span>
+              <strong>{cislo(s.prumerS)} g</strong>
+            </div>
+            <div>
+              <span>Tuky Ø</span>
+              <strong>{cislo(s.prumerT)} g</strong>
             </div>
           </div>
         )}
-      </div>
-      <NavykyTyden dny={dny} t={navykyT} />
-      <Tyden dny={dny} />
-      <GrafSocialni />
-      <a class="dlazdice-odkaz" href="#/statistiky">
-        <span class="ikona-kruh">
-          <ChartColumn size={22} />
-        </span>
-        <span class="roste">
-          Podrobné statistiky
-          <div class="male tlumene" style={{ fontWeight: 500 }}>
-            7 a 30 dní, porovnání s minulým obdobím, rozbor s Claudem
-          </div>
-        </span>
-        <ChevronRight size={20} aria-hidden="true" />
-      </a>
-      <section class="karta">
-        <div class="radek mezera">
-          <div>
-            <div class="male tlumene" style={{ fontWeight: 650 }}>
-              Body k utracení
-            </div>
-            <div class="stopky" style={{ fontSize: 36 }}>
-              {body.zbyva}
-            </div>
-          </div>
-          <div class="male tlumene cisla" style={{ textAlign: 'right' }}>
-            získáno {body.ziskano}
-            <br />
-            utraceno {body.utraceno}
-          </div>
-        </div>
-        <details style={{ marginTop: 8 }}>
-          <summary class="male" style={{ cursor: 'pointer', minHeight: 32 }}>
-            Jak se body počítají
-          </summary>
-          <ul class="male tlumene">
-            <li>Každých 10 minut produktivní práce: 1 bod (Akademie 1,5, gym 1,2).</li>
-            <li>10 minut flákání nebo YouTube a Instagramu (z iPhonu a Macu): −1 bod.</li>
-            <li>Každé odmítnutí reelsek: +2 body.</li>
-            <li>Splněná aktivita na den: 5 bodů, všechny (aspoň 3): +20.</li>
-            <li>Splněná každodenní aktivita: 5 bodů, všechny najednou (aspoň 2): +10.</li>
-            <li>Deník: 5 bodů, trénink: 15 bodů, večerní plán na další den: 10 bodů.</li>
-          </ul>
-        </details>
       </section>
-      <Odmeny />
+
+      <GrafDnu
+        id="pr-soc"
+        nadpis="YouTube a Instagram"
+        Ikona={Smartphone}
+        r={r}
+        serie={[
+          { klic: 'youtube', nazev: 'YouTube', barva: 'var(--graf-1)' },
+          { klic: 'instagram', nazev: 'Instagram', barva: 'var(--graf-2)' },
+        ]}
+        format={(x) => minuty(x)}
+        popis={(x) => (x.socData ? `YouTube ${minuty(x.youtube)}, Instagram ${minuty(x.instagram)}${x.reelsNe ? `, reelsky odmítnuty ${x.reelsNe}×` : ''}` : 'bez dat z hlídače')}
+        prazdne="Z hlídače zatím nepřišla žádná data. Nastav ho v Nastavení → Hlídač."
+      />
+
+      <GrafDnu
+        id="pr-gym"
+        nadpis="Gym: zvednuto po dnech"
+        Ikona={Dumbbell}
+        r={r}
+        serie={[{ klic: 'objem', nazev: 'kg × opakování', barva: 'var(--graf-1)' }]}
+        jednotka=" kg"
+        popis={(x) => (x.cviku ? `${x.cviku} cviků, ${x.serii} sérií, celkem ${cislo(x.objem)} kg` : 'bez tréninku')}
+        prazdne="Za tohle období žádný trénink. Zapisuje se v aktivitě s kategorií Gym."
+      />
+
+      <section class="karta" aria-labelledby="pr-ostatni">
+        <div class="karta-hlava">
+          <h2 id="pr-ostatni">
+            <TrainFront size={20} aria-hidden="true" /> Vlak, zápisy a reelsky
+          </h2>
+        </div>
+        <Pruhy
+          polozky={[
+            { nazev: 'Vlak: něco jsem stihl', hodnota: s.vlakProduktivne, max: Math.max(1, s.vlakProduktivne + s.vlakKamaradi), text: `${s.vlakProduktivne}×` },
+            { nazev: 'Vlak: s kámoši', hodnota: s.vlakKamaradi, max: Math.max(1, s.vlakProduktivne + s.vlakKamaradi), text: `${s.vlakKamaradi}×`, barva: 'var(--graf-2)' },
+            { nazev: 'Zápisy k aktivitám', hodnota: s.zapisu, max: Math.max(1, s.zapisu, p.zapisu), text: `${s.zapisu} (předtím ${p.zapisu})` },
+            { nazev: 'Odolal jsem reelskám', hodnota: s.reelsNe, max: Math.max(1, s.reelsNe, p.reelsNe), text: `${s.reelsNe}× (předtím ${p.reelsNe}×)` },
+          ]}
+        />
+      </section>
+
+      {apps.length > 0 && (
+        <section class="karta" aria-labelledby="pr-mac">
+          <div class="karta-hlava">
+            <h2 id="pr-mac">
+              <Laptop size={20} aria-hidden="true" /> Na Macu za {obdobi}
+            </h2>
+          </div>
+          <Pruhy polozky={apps.map(([k, m]) => ({ nazev: k.replace(/^web: /, 'Safari · '), hodnota: m, max: apps[0][1], text: minuty(m) }))} />
+        </section>
+      )}
     </>
   );
 }

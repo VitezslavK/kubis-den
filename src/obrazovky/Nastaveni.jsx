@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { KeyRound, RefreshCw, Download, Upload, Smartphone, Eye, EyeOff } from 'lucide-preact';
+import { KeyRound, RefreshCw, Download, Upload, Smartphone, Eye, EyeOff, ShieldCheck, ChevronRight, ChevronLeft } from 'lucide-preact';
 import { useKlic, exportuj, importuj } from '../jadro/uloziste.js';
 import { synchronizuj, nastaveno } from '../jadro/sync.js';
 import { VYCHOZI_MODEL } from '../jadro/claude.js';
@@ -70,7 +70,23 @@ export function Nastaveni() {
           <div class="rukopis podnadpis">Jak to funguje</div>
           <h1>Nastavení</h1>
         </div>
+        <a class="tl" href="#/dnes">
+          <ChevronLeft size={18} aria-hidden="true" /> Dnes
+        </a>
       </header>
+
+      <a class="dlazdice-odkaz" href="#/hlidac">
+        <span class="ikona-kruh">
+          <ShieldCheck size={22} />
+        </span>
+        <span class="roste">
+          Hlídač
+          <div class="male tlumene" style={{ fontWeight: 500 }}>
+            YouTube a Instagram na iPhonu a Macu, zkratky a widget
+          </div>
+        </span>
+        <ChevronRight size={20} aria-hidden="true" />
+      </a>
 
       <section class="karta" aria-labelledby="n-claude">
         <div class="karta-hlava">

@@ -378,7 +378,7 @@ def hlidac():
     z.pridej('choosefrommenu', GroupingIdentifier=menu, WFControlFlowMode=1, WFMenuItemTitle='Reelsky')
     pocet = z.pridej('math', WFInput=priloha(klic(S, 'reels_ne', cislo=True)), WFMathOperation='+', WFMathOperand='1')
     z.nastav_klic('Stav', 'reels_ne', vystup(pocet, 'Calculation Result'))
-    z.oznameni('Reelsky ne', 'Dobrá volba. Za odolání máš 2 body, vrať se k plánu.')
+    z.oznameni('Reelsky ne', 'Dobrá volba. Vrať se k tomu, co máš dnes v plánu.')
     z.domu()
     z.pridej('choosefrommenu', GroupingIdentifier=menu, WFControlFlowMode=2)
     z.konec(g2)

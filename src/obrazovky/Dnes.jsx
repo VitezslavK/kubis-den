@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
-import { ChevronLeft, ChevronRight, ListChecks, Dumbbell, Smartphone } from 'lucide-preact';
-import { useKlic, useKlice } from '../jadro/uloziste.js';
+import { ChevronLeft, ChevronRight, Smartphone, Settings } from 'lucide-preact';
+import { useKlic } from '../jadro/uloziste.js';
 import { dnes, zitra, posun, hezkyDen, dlouhyDen, minuty } from '../jadro/datum.js';
 import { KazdodenniAktivity } from './Aktivity.jsx';
 import { Jidlo } from './Jidlo.jsx';
-import { useDen, PlanSeznam } from './spolecne.jsx';
-import { bodyDne, celkemBodu, socialniDne } from '../jadro/model.js';
+import { Plany } from './Plany.jsx';
+import { MujDen } from './Rozvrh.jsx';
+import { socialniDne } from '../jadro/model.js';
 
 function pozdrav() {
   const h = new Date().getHours();
@@ -79,10 +80,6 @@ function SocialniSite({ datum }) {
 
 export function Dnes() {
   const [datum, setDatum] = useState(dnes());
-  const d = useDen(datum);
-  useKlic('odmeny', null);
-  useKlice(['navyky', 'hlidac:telefon', 'hlidac:mac']); // body závisí i na nich
-  const body = bodyDne(d);
   const jeDnes = datum === dnes();
   return (
     <>
@@ -98,6 +95,9 @@ export function Dnes() {
           <button type="button" class="tl ikona" aria-label="Další den" onClick={() => setDatum(posun(datum, 1))} disabled={datum >= zitra()}>
             <ChevronRight size={22} />
           </button>
+          <a class="tl ikona" href="#/nastaveni" aria-label="Nastavení a Hlídač" title="Nastavení a Hlídač">
+            <Settings size={20} />
+          </a>
         </div>
       </header>
 
@@ -107,46 +107,11 @@ export function Dnes() {
         </button>
       )}
 
-      <div class="dlazdice">
-        <div>
-          <div class="popisek">Body {jeDnes ? 'dnes' : 'za den'}</div>
-          <div class="hodnota">{body.b}</div>
-        </div>
-        <div>
-          <div class="popisek">K utracení</div>
-          <div class="hodnota">{celkemBodu().zbyva}</div>
-        </div>
-      </div>
-
-      <KazdodenniAktivity datum={datum} jeDnes={jeDnes}>
-        <div class="podsekce">
-          <h3 id="ukoly-nadpis">
-            <ListChecks size={18} aria-hidden="true" /> {jeDnes ? 'Dnešní úkoly' : 'Úkoly na tento den'}
-          </h3>
-          <p class="napoveda" style={{ margin: '0 0 4px' }}>
-            Konkrétní věci jen pro tenhle den. Každý den si je napíšeš znovu.
-          </p>
-          <PlanSeznam datum={datum} />
-        </div>
-      </KazdodenniAktivity>
-
-      <SocialniSite datum={datum} />
-
-      {d.trenink?.cviky?.length > 0 && (
-        <a class="dlazdice-odkaz" href="#/gym">
-          <span class="ikona-kruh">
-            <Dumbbell size={22} />
-          </span>
-          <span class="roste">
-            Trénink: {d.trenink.nazev || 'gym'}
-            <div class="male tlumene" style={{ fontWeight: 500 }}>
-              {d.trenink.cviky.length} cviků
-            </div>
-          </span>
-        </a>
-      )}
-
+      <Plany />
+      <MujDen datum={datum} jeDnes={jeDnes} />
+      <KazdodenniAktivity datum={datum} />
       <Jidlo datum={datum} />
+      <SocialniSite datum={datum} />
     </>
   );
 }
