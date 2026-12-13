@@ -12,6 +12,7 @@ import Cocoa
 import Security
 import ServiceManagement
 import WebKit
+import WidgetKit
 
 let ADRESA_APLIKACE = "https://vitezslavk.github.io/kubis-den/"
 let SLUZBA_KLICENKY = "cz.kubis.den.pomocnik"
@@ -280,6 +281,22 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         odesli(rucne: false)
     }
 
+    // MARK: Widget na ploše
+
+    private var posledniWidget = Date.distantPast
+    private var posledniSouhrn = ""
+
+    /// Vezme z webové aplikace souhrn dneška a když se změnil, uloží ho pro widget a ten překreslí.
+    func obnovWidget() {
+        okno.souhrnWidgetu { [weak self] text in
+            guard let self, let text, text != self.posledniSouhrn else { return }
+            let soubor = Pomocnik.souborStavu.deletingLastPathComponent().appendingPathComponent("widget.json")
+            guard (try? Data(text.utf8).write(to: soubor, options: .atomic)) != nil else { return }
+            self.posledniSouhrn = text
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
     func tik() {
         let ted = Date()
         let dt = min(ted.timeIntervalSince(posledniTik), TIK * 2)
@@ -290,6 +307,10 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if ted.timeIntervalSince(posledniZapisDoAplikace) > 60 {
             posledniZapisDoAplikace = ted
             okno.zapisHlidac("hlidac:mac", hodnota: vystup())
+        }
+        if ted.timeIntervalSince(posledniWidget) > 15 {
+            posledniWidget = ted
+            obnovWidget()
         }
 
         guard let app = NSWorkspace.shared.frontmostApplication else { return }

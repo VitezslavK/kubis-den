@@ -113,6 +113,14 @@ final class OknoAplikace: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownlo
         web.callAsyncJavaScript(js, arguments: ["klic": klic, "hodnota": text], in: nil, in: .page) { _ in }
     }
 
+    /// Souhrn dneška pro widget na ploše (JSON z window.kubisWidget ve webové aplikaci).
+    func souhrnWidgetu(hotovo: @escaping (String?) -> Void) {
+        guard nacteno else { return hotovo(nil) }
+        web.evaluateJavaScript("window.kubisWidget ? window.kubisWidget() : null") { v, _ in
+            hotovo(v as? String)
+        }
+    }
+
     // MARK: Navigace
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
