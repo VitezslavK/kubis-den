@@ -4,6 +4,7 @@ import { nacti } from './jadro/uloziste.js';
 import { spustSync } from './jadro/sync.js';
 import { App } from './app.jsx';
 import { spustHloubku } from './jadro/hloubka.js';
+import './jadro/widget.js';
 
 await nacti();
 render(<App />, document.getElementById('app'));
