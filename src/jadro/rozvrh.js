@@ -18,10 +18,18 @@ export const TYPY_BLOKU = {
 const B = (id, typ, nazev, od, doo) => ({ id, typ, nazev, od, do: doo });
 
 // Všední dny podle školního rozvrhu (zvonění 8:00, 8:50, 9:45, 10:50, 11:40, 12:30, 13:20, 14:10, 15:00).
-// Okna mezi hodinami jsou samostatný blok „Volno ve škole“. Vlaky jsou odhad (10 min po škole, 40 min cesta).
-const skolniDen = (konecSkoly, volno, vlakOd, vlakDo, odpoledneOd) => [
-  B('rano', 'rano', 'Ráno', '06:30', '07:10'),
-  B('vlak-rano', 'vlak', 'Ranní vlak', '07:10', '07:50'),
+// Okna mezi hodinami jsou samostatný blok „Volno ve škole“. Ranní vlak jede v 7:01,
+// odpolední hned po škole; jízda odhadem 45 minut, pak začíná odpoledne.
+const JIZDA_MIN = 45;
+const pricti = (hhmm, min) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  const t = h * 60 + m + min;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+
+const skolniDen = (konecSkoly, volno) => [
+  B('rano', 'rano', 'Ráno', '06:20', '07:01'),
+  B('vlak-rano', 'vlak', 'Ranní vlak', '07:01', '07:50'),
   ...(volno
     ? [
         B('skola', 'skola', 'Škola', '08:00', volno[0]),
@@ -29,15 +37,15 @@ const skolniDen = (konecSkoly, volno, vlakOd, vlakDo, odpoledneOd) => [
         B('skola-2', 'skola', 'Škola', volno[1], konecSkoly),
       ]
     : [B('skola', 'skola', 'Škola', '08:00', konecSkoly)]),
-  B('vlak-odpoledne', 'vlak', 'Odpolední vlak', vlakOd, vlakDo),
-  B('odpoledne', 'odpoledne', 'Odpoledne', odpoledneOd, '22:00'),
+  B('vlak-odpoledne', 'vlak', 'Odpolední vlak', konecSkoly, pricti(konecSkoly, JIZDA_MIN)),
+  B('odpoledne', 'odpoledne', 'Odpoledne', pricti(konecSkoly, JIZDA_MIN), '22:00'),
 ];
 
-const PONDELI = skolniDen('15:45', ['13:15', '14:10'], '15:55', '16:35', '16:40');
-const UTERY = skolniDen('15:45', ['12:25', '14:10'], '15:55', '16:35', '16:40');
-const STREDA = skolniDen('15:45', ['12:25', '14:10'], '15:55', '16:35', '16:40');
-const CTVRTEK = skolniDen('14:55', ['12:25', '13:20'], '15:05', '15:45', '15:50');
-const PATEK = skolniDen('11:35', null, '11:45', '12:25', '12:30');
+const PONDELI = skolniDen('15:45', ['13:15', '14:10']);
+const UTERY = skolniDen('15:45', ['12:25', '14:10']);
+const STREDA = skolniDen('15:45', ['12:25', '14:10']);
+const CTVRTEK = skolniDen('14:55', ['12:25', '13:20']);
+const PATEK = skolniDen('11:35', null);
 
 const VIKEND = [B('rano', 'rano', 'Ráno', '08:00', '09:00'), B('odpoledne', 'odpoledne', 'Den', '09:00', '22:00')];
 
