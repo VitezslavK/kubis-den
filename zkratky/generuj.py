@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vyrobí zkratky pro iPhone: „Kubis Hlidac“ (hlídá YouTube a Instagram) a „Kubis Vecer“ (budíček ve 22:30 a odeslání dat).
+"""Vyrobí zkratky pro iPhone: „Kubis Hlidac“ (hlídá YouTube a Instagram) a „Kubis Vecer“ (večerní kontrola ve 22:30 a odeslání dat).
 Obě umí připomenout nesplněné každodenní aktivity: čtou je z datového repa
 (data/zaklad.json → navyky, data/RRRR-MM.json → den:RRRR-MM-DD), jen pro čtení.
 
@@ -409,8 +409,8 @@ def hlidac():
 
 def odeslat():
     z = Zkratka()
-    z.komentar('Kubis Vecer: ve 22:30 připomene plánování a pošle čas z YouTube a Instagramu do aplikace (přes soukromé GitHub repo).')
-    z.oznameni('Kubis Productive', 'Je čas naplánovat zítřek. Otevři Kubis Productive.')
+    z.komentar('Kubis Vecer: ve 22:30 připomene večerní kontrolu a pošle čas z YouTube a Instagramu do aplikace (přes soukromé GitHub repo).')
+    z.oznameni('Kubis Productive', 'Večerní kontrola: odškrtni, co máš hotové, a dopiš jídlo.')
     repo = z.text('VitezslavK/kubis-den-data')
     z.otazka(len(z.akce) - 1, 'WFTextActionText', 'Repo s daty Kubis Productive (vlastník/název)', 'VitezslavK/kubis-den-data')
     z.nastav('Repo', vystup(repo, 'Text'))
