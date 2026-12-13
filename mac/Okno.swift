@@ -34,9 +34,9 @@ final class OknoAplikace: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownlo
         okno.delegate = self
         okno.center()
         okno.setFrameAutosaveName("KubisProductiveOkno")
-        okno.backgroundColor = NSColor(name: nil) { v in
-            v.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 0.086, green: 0.078, blue: 0.071, alpha: 1) : NSColor(srgbRed: 1, green: 0.984, blue: 0.922, alpha: 1)
-        }
+        // Jen tmavé (černo-fialové), stejně jako web.
+        okno.appearance = NSAppearance(named: .darkAqua)
+        okno.backgroundColor = NSColor(srgbRed: 5 / 255, green: 3 / 255, blue: 8 / 255, alpha: 1)
         web.navigationDelegate = self
         web.uiDelegate = self
         web.load(URLRequest(url: adresa))

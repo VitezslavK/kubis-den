@@ -1,9 +1,8 @@
 import { useState } from 'preact/hooks';
-import { KeyRound, RefreshCw, AlarmClock, Download, Upload, Smartphone, Eye, EyeOff, Bell } from 'lucide-preact';
+import { KeyRound, RefreshCw, Download, Upload, Smartphone, Eye, EyeOff } from 'lucide-preact';
 import { useKlic, exportuj, importuj } from '../jadro/uloziste.js';
 import { synchronizuj, nastaveno } from '../jadro/sync.js';
 import { VYCHOZI_MODEL } from '../jadro/claude.js';
-import { povolUpozorneni } from '../jadro/budicek.js';
 import { oznam } from '../komponenty.jsx';
 
 const MODELY = [
@@ -134,35 +133,6 @@ export function Nastaveni() {
         </div>
       </section>
 
-      <section class="karta" aria-labelledby="n-budicek">
-        <div class="karta-hlava">
-          <h2 id="n-budicek">
-            <AlarmClock size={20} aria-hidden="true" /> Budíček na plánování
-          </h2>
-        </div>
-        <div class="sloupec">
-          <label class="pole">
-            <span>Čas</span>
-            <input class="vstup" type="time" value={nast.budicek || '22:30'} onChange={(e) => setNast({ ...nast, budicek: e.target.value })} />
-          </label>
-          <p class="male tlumene" style={{ margin: 0 }}>
-            Když otevřeš Kubis Productive po tomhle čase a zítřek ještě nemáš naplánovaný, aplikace skočí rovnou do plánování. Na Macu tě upozorní aplikace Kubis Productive.
-          </p>
-          <p class="male tlumene" style={{ margin: 0 }}>
-            <strong>Na iPhonu:</strong> webová aplikace se sama vzbudit neumí. V Hodinách si nastav budík na {nast.budicek || '22:30'} s opakováním každý den a názvem „Kubis Productive“. Ve druhé fázi ho nahradí automatizace ve Zkratkách.
-          </p>
-          <button
-            type="button"
-            class="tl"
-            onClick={async () => {
-              const r = await povolUpozorneni();
-              oznam(r === 'granted' ? 'Upozornění povolena' : r === 'nepodporovano' ? 'Tento prohlížeč upozornění nepodporuje' : 'Upozornění nejsou povolena');
-            }}
-          >
-            <Bell size={18} /> Povolit upozornění
-          </button>
-        </div>
-      </section>
 
       <section class="karta" aria-labelledby="n-instalace">
         <div class="karta-hlava">

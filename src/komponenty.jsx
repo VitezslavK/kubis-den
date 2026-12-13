@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Check, Trash2, X, Plus } from 'lucide-preact';
+import { createPortal } from 'preact/compat';
 import { KATEGORIE, KAT } from './jadro/model.js';
 
 export function Tecka({ kat }) {
@@ -46,7 +47,8 @@ export function Panel({ nadpis, zavrit, children }) {
     prvni?.focus();
     return () => document.removeEventListener('keydown', esc);
   }, []);
-  return (
+  // Do body, aby ho neovlivnil 3D náklon karty, ve které je panel zapsaný.
+  return createPortal(
     <div class="zaves" onClick={(e) => e.target === e.currentTarget && zavrit()}>
       <div class="panel" role="dialog" aria-modal="true" aria-label={nadpis} ref={ref}>
         <div class="karta-hlava">
@@ -57,7 +59,8 @@ export function Panel({ nadpis, zavrit, children }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

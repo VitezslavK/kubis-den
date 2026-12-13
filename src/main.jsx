@@ -3,10 +3,12 @@ import './styl.css';
 import { nacti } from './jadro/uloziste.js';
 import { spustSync } from './jadro/sync.js';
 import { App } from './app.jsx';
+import { spustHloubku } from './jadro/hloubka.js';
 
 await nacti();
 render(<App />, document.getElementById('app'));
 spustSync();
+spustHloubku();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('./sw.js');

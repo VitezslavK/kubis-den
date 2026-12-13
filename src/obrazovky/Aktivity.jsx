@@ -1,11 +1,11 @@
 // Každodenní aktivity: nadefinuješ je jednou a každý den je odškrtáváš.
 import { useState } from 'preact/hooks';
-import { Repeat, Flame, Play, Pencil } from 'lucide-preact';
+import { Repeat, Flame, Pencil, CalendarCheck } from 'lucide-preact';
 import { useKlic, id } from '../jadro/uloziste.js';
 import { navykyDne, serieNavyku, upravDen, nactiDen, KAT } from '../jadro/model.js';
 import { dnes, posun, minuty } from '../jadro/datum.js';
 import { Zaskrtavatko, Tecka, Panel, RychlePridani, VyberKategorie, oznam } from '../komponenty.jsx';
-import { useDen, odhadKategorie, spustCasovac } from './spolecne.jsx';
+import { useDen, odhadKategorie } from './spolecne.jsx';
 
 const dniText = (n) => (n === 1 ? '1 den' : n < 5 ? `${n} dny` : `${n} dní`);
 
@@ -55,7 +55,7 @@ function SpravaAktivit({ zavrit }) {
 const podleCasu = (d) => (a, b) => (d.navykyCas?.[a.id] || '99:99').localeCompare(d.navykyCas?.[b.id] || '99:99');
 
 // planovani = večerní plánování: místo odškrtávání se každé aktivitě nastaví čas.
-export function KazdodenniAktivity({ datum, jeDnes, planovani = false }) {
+export function KazdodenniAktivity({ datum, jeDnes, planovani = false, children }) {
   useKlic('navyky', []);
   const d = useDen(datum);
   const [sprava, setSprava] = useState(false);
@@ -78,15 +78,20 @@ export function KazdodenniAktivity({ datum, jeDnes, planovani = false }) {
     <section class="karta" aria-labelledby="navyky-nadpis">
       <div class="karta-hlava">
         <h2 id="navyky-nadpis">
-          <Repeat size={20} aria-hidden="true" /> Každý den
+          <CalendarCheck size={20} aria-hidden="true" /> Každý den
         </h2>
+      </div>
+      <div class="podsekce-hlava">
+        <h3>
+          <Repeat size={18} aria-hidden="true" /> Stálé věci
+        </h3>
         <button type="button" class="tl" onClick={() => setSprava(true)}>
           <Pencil size={16} aria-hidden="true" /> {navyky.length ? 'Upravit' : 'Přidat'}
         </button>
       </div>
       {navyky.length === 0 ? (
         <p class="male" style={{ margin: 0 }}>
-          Aktivity, které chceš plnit každý den: Claude Akademie, gym, čtení, práce na webu. Nadefinuješ je jednou a každý den si je tu odškrtneš.
+          Obecné věci, které děláš každý den: práce, škola, cvičení. Nadefinuješ je jednou a každý den si je tu odškrtneš.
         </p>
       ) : planovani ? (
         <>
@@ -146,17 +151,13 @@ export function KazdodenniAktivity({ datum, jeDnes, planovani = false }) {
                       )}
                     </div>
                   </div>
-                  {jeDnes && !splneno && (
-                    <button type="button" class="tl ikona" aria-label={`Začít měřit: ${n.nazev}`} title="Začít měřit" onClick={() => spustCasovac({ kat: n.kat, popis: n.nazev })}>
-                      <Play size={18} />
-                    </button>
-                  )}
                 </li>
               );
             })}
           </ul>
         </>
       )}
+      {children}
       {sprava && <SpravaAktivit zavrit={() => setSprava(false)} />}
     </section>
   );

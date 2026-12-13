@@ -9,11 +9,8 @@ import WidgetKit
 
 let ADRESA_APLIKACE = URL(string: "https://vitezslavk.github.io/kubis-den/#/dnes")!
 
-let barvaPozadi = UIColor { t in
-    t.userInterfaceStyle == .dark
-        ? UIColor(red: 0.086, green: 0.078, blue: 0.071, alpha: 1)
-        : UIColor(red: 1, green: 0.984, blue: 0.922, alpha: 1)
-}
+// Aplikace je jen tmavá (černo-fialová), stejně jako web.
+let barvaPozadi = UIColor(red: 5 / 255, green: 3 / 255, blue: 8 / 255, alpha: 1)
 
 @main
 struct KubisProductiveApp: App {
@@ -24,6 +21,7 @@ struct KubisProductiveApp: App {
             WebAplikace()
                 .ignoresSafeArea()
                 .background(Color(barvaPozadi))
+                .preferredColorScheme(.dark)
         }
         .onChange(of: faze) { _, nova in
             // Po odchodu z aplikace ať si widget stáhne čerstvá data (odškrtnuté aktivity).

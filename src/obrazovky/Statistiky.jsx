@@ -62,12 +62,6 @@ function Dlazdice({ s, p }) {
         <Zmena ted={s.body} predtim={p.body} jednotka="b" />
       </div>
       <div>
-        <div class="popisek">Večerní plánování</div>
-        <div class="hodnota">
-          {s.vecernichPlanu}× <span class="popisek">z {s.dni}</span>
-        </div>
-      </div>
-      <div>
         <div class="popisek">Tréninky · deník</div>
         <div class="hodnota">
           {s.treninku}× · {s.deniku}×

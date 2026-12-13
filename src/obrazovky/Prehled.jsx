@@ -451,12 +451,6 @@ export function Prehled() {
             </div>
           </div>
         )}
-        <div>
-          <div class="popisek radek" style={{ gap: 4 }}>
-            <Flame size={14} aria-hidden="true" /> Série plánů
-          </div>
-          <div class="hodnota">{serie()} dní</div>
-        </div>
       </div>
       <NavykyTyden dny={dny} t={navykyT} />
       <Tyden dny={dny} />

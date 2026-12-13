@@ -110,7 +110,7 @@ export function PlanSeznam({ datum, sCasovacem }) {
     <>
       {plan.length > 0 && (
         <div class="sloupec" style={{ gap: 6, marginBottom: 4 }}>
-          <div class="ukazatel" role="progressbar" aria-valuenow={hotovo} aria-valuemin={0} aria-valuemax={plan.length} aria-label="Splněno z aktivit">
+          <div class="ukazatel" role="progressbar" aria-valuenow={hotovo} aria-valuemin={0} aria-valuemax={plan.length} aria-label="Splněno z úkolů">
             <div style={{ width: `${(hotovo / plan.length) * 100}%` }} />
           </div>
           <span class="male tlumene">
@@ -119,7 +119,7 @@ export function PlanSeznam({ datum, sCasovacem }) {
         </div>
       )}
       {plan.length === 0 ? (
-        <Prazdne>Zatím žádné aktivity. Napiš první, třeba „09:00 Úvodní stránka webu“.</Prazdne>
+        <Prazdne>Na dnes nic. Napiš úkol, třeba „Dodělat formulář pro pekárnu“ (čas na začátku je nepovinný).</Prazdne>
       ) : (
         <ul class="seznam">
           {plan.map((p) => (
@@ -145,7 +145,7 @@ export function PlanSeznam({ datum, sCasovacem }) {
           ))}
         </ul>
       )}
-      <RychlePridani zastupny="09:00 Co udělám…" popis="Nová aktivita" pridat={pridat} />
+      <RychlePridani zastupny="Co dnes konkrétně udělám…" popis="Nový úkol" pridat={pridat} />
       {upravit && <PlanPolozkaPanel datum={datum} polozka={upravit} zavrit={() => setUpravit(null)} />}
     </>
   );

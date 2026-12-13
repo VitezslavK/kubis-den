@@ -169,7 +169,7 @@ export function Hlidac() {
       <section class="karta" aria-labelledby="h-vecer">
         <div class="karta-hlava">
           <h2 id="h-vecer">
-            <AlarmClock size={20} aria-hidden="true" /> 3. Budíček ve 22:30
+            <AlarmClock size={20} aria-hidden="true" /> 3. Večer ve 22:30
           </h2>
         </div>
         <p class="male" style={{ margin: 0 }}>
@@ -194,7 +194,7 @@ export function Hlidac() {
           <li>Na Macu je Kubis Productive jedna aplikace: okno s touhle aplikací a hlídač v horní liště. Zavřením okna se jen schová a hlídač běží dál. ⌘Q nebo Ukončit v Docku vypne aplikaci i hlídač.</li>
           <li>V liště jsou přesýpací hodiny s údajem „YT 12/30“ (minuty na YouTube z denního limitu) a „✓ 2/3“ (splněné každodenní aktivity).</li>
           <li>Měří čas v aplikacích a na webech v Safari, jen když u Macu opravdu jsi. U YouTube a Instagramu počítá i video bez pohybu myši.</li>
-          <li>Po limitu zavře panel s YouTube nebo Instagramem a ukáže tuhle aplikaci, reelsky přesměruje rovnou na zprávy. Ve 22:30 vyskočí budíček na plánování a v naplánovaný čas připomene každodenní aktivity.</li>
+          <li>Po limitu zavře panel s YouTube nebo Instagramem a ukáže tuhle aplikaci, reelsky přesměruje rovnou na zprávy. V naplánovaný čas připomene každodenní aktivity.</li>
           <li>Při prvním YouTube se macOS zeptá, jestli smí ovládat Safari. Dej Povolit, jinak weby nepozná.</li>
           <li>Data z Macu vidíš tady hned. Pro iPhone je posílá přes GitHub token z Nastavení. V menu v liště jsou limity a Spouštět po přihlášení.</li>
         </ul>

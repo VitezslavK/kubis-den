@@ -171,13 +171,15 @@ extension Color {
     }
 }
 
+// Černo-fialové jako aplikace, ve světlém i tmavém režimu systému.
 enum B {
-    static let pozadi = Color.dvoji(0xfffbeb, 0x161412)
-    static let text = Color.dvoji(0x1c1917, 0xfafaf9)
-    static let text2 = Color.dvoji(0x57534e, 0xc4bdb4)
-    static let primarni = Color.dvoji(0xb45309, 0xf59e0b)
-    static let hotovo = Color.dvoji(0x047857, 0x34d399)
-    static let draha = Color.dvoji(0xf0e3cc, 0x3a352f)
+    static let pozadi = Color.dvoji(0x0a0612, 0x0a0612)
+    static let pozadiHorni = Color.dvoji(0x24124a, 0x24124a)
+    static let text = Color.dvoji(0xf5f1ff, 0xf5f1ff)
+    static let text2 = Color.dvoji(0xb6a9d0, 0xb6a9d0)
+    static let primarni = Color.dvoji(0xb78bff, 0xb78bff)
+    static let hotovo = Color.dvoji(0x43e5a8, 0x43e5a8)
+    static let draha = Color.dvoji(0x2c2145, 0x2c2145)
 }
 
 func dalsich(_ n: Int) -> String { "a \(n) \(n >= 5 ? "dalších" : "další")" }
@@ -401,7 +403,10 @@ struct AktivityWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "KubisAktivity", intent: NastaveniWidgetu.self, provider: Poskytovatel()) { z in
             ObsahWidgetu(z: z)
-                .containerBackground(for: .widget) { B.pozadi }
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: [B.pozadiHorni, B.pozadi], startPoint: .topLeading, endPoint: .bottom)
+                }
+                .environment(\.colorScheme, .dark)
         }
         .configurationDisplayName("Každodenní aktivity")
         .description("Kolik máš dnes splněno, co zbývá a v kolik.")

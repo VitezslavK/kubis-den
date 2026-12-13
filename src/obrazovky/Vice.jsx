@@ -6,8 +6,8 @@ const POLOZKY = [
   { href: '#/gym', nazev: 'Gym', popis: 'Trénink, série a váhy', Ikona: Dumbbell },
   { href: '#/vlak', nazev: 'Ve vlaku', popis: 'Co dělat na cestě', Ikona: Train },
   { href: '#/akademie', nazev: 'Claude Akademie', popis: 'Úlohy a lekce', Ikona: GraduationCap },
-  { href: '#/hlidac', nazev: 'Hlídač', popis: 'YouTube a Instagram na iPhonu, budíček', Ikona: ShieldCheck },
-  { href: '#/nastaveni', nazev: 'Nastavení', popis: 'Claude, synchronizace, budíček, záloha', Ikona: Settings },
+  { href: '#/hlidac', nazev: 'Hlídač', popis: 'YouTube a Instagram na iPhonu a Macu', Ikona: ShieldCheck },
+  { href: '#/nastaveni', nazev: 'Nastavení', popis: 'Synchronizace, záloha', Ikona: Settings },
 ];
 
 export function Vice() {

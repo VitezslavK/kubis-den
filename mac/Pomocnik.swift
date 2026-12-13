@@ -2,7 +2,6 @@
 // Hlídač:
 // - měří čas v aplikacích a na webech v Safari (jen když u Macu opravdu jsi),
 // - po denním limitu tě vyhodí z YouTube a Instagramu, reelsky přesměruje na zprávy,
-// - ve 22:30 připomene večerní plánování,
 // - ukazuje dnešní každodenní aktivity a v naplánovaný čas připomene ty nesplněné,
 // - data z Macu zapisuje rovnou do aplikace a každých 10 minut je pošle i do datového repa
 //   (data/mac.json), aby je viděl iPhone; token bere z Nastavení aplikace.
@@ -286,7 +285,6 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let dt = min(ted.timeIntervalSince(posledniTik), TIK * 2)
         posledniTik = ted
         novyDen()
-        hlidejBudicek(ted)
         if ted.timeIntervalSince(aktivityNacteno) > 60 || aktivityDatum != stav.datum { obnovAktivity() }
         hlidejAktivity(ted)
         if ted.timeIntervalSince(posledniZapisDoAplikace) > 60 {
@@ -371,36 +369,6 @@ final class Pomocnik: NSObject, NSApplicationDelegate, NSMenuDelegate {
             a.informativeText = text
             a.addButton(withTitle: "Rozumím")
             a.runModal()
-        }
-    }
-
-    func hlidejBudicek(_ ted: Date) {
-        let dnes = dnesniDatum(ted)
-        guard stav.budicekDatum != dnes else { return }
-        if let o = odlozenyBudicek, ted < o { return }
-        let c = Calendar.current.dateComponents([.hour, .minute], from: ted)
-        let (h, m) = budicek
-        guard (c.hour ?? 0) * 60 + (c.minute ?? 0) >= h * 60 + m else { return }
-        stav.budicekDatum = dnes
-        odlozenyBudicek = nil
-        ulozStav()
-        odesli(rucne: false)
-        DispatchQueue.main.async { [self] in
-            NSApp.activate(ignoringOtherApps: true)
-            let a = NSAlert()
-            a.messageText = "Je čas naplánovat zítřek"
-            var text = "Dnes: YouTube \(hezkyCas(stav.ytS)), Instagram \(hezkyCas(stav.igS))."
-            let zbyva = aktivityDatum == dnes ? aktivity.filter { !$0.hotovo }.map { $0.nazev } : []
-            if !zbyva.isEmpty { text += " Z každodenních aktivit ještě zbývá: \(zbyva.joined(separator: ", "))." }
-            a.informativeText = text + " Pár minut s Claudem a zítřek máš jasný."
-            a.addButton(withTitle: "Otevřít plánování")
-            a.addButton(withTitle: "Za 10 minut")
-            if a.runModal() == .alertFirstButtonReturn {
-                otevriAplikaci(cesta: "#/plan?vecer=1")
-            } else {
-                stav.budicekDatum = ""
-                odlozenyBudicek = Date().addingTimeInterval(600)
-            }
         }
     }
 
