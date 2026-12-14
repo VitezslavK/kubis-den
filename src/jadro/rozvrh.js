@@ -51,6 +51,39 @@ const VIKEND = [B('rano', 'rano', 'Ráno', '08:00', '09:00'), B('odpoledne', 'od
 
 export const VYCHOZI_ROZVRH = { dny: { 0: VIKEND, 1: PONDELI, 2: UTERY, 3: STREDA, 4: CTVRTEK, 5: PATEK, 6: VIKEND } };
 
+// Zvonění: časy vyučovacích hodin (podle rozvrhu školy).
+export const ZVONENI = [
+  ['08:00', '08:45'],
+  ['08:50', '09:35'],
+  ['09:45', '10:30'],
+  ['10:50', '11:35'],
+  ['11:40', '12:25'],
+  ['12:30', '13:15'],
+  ['13:20', '14:05'],
+  ['14:10', '14:55'],
+  ['15:00', '15:45'],
+  ['16:25', '17:10'],
+];
+
+// Hodiny, které spadají do bloku školy: { cislo, od, do }. Když blok zkrátíš
+// (odpadne hodina), zmizí z něj i ta hodina.
+export function hodinyBloku(blok) {
+  if (blok.typ !== 'skola') return [];
+  return ZVONENI.map(([od, doo], i) => ({ cislo: i + 1, od, do: doo })).filter((h) => h.od >= blok.od && h.do <= blok.do);
+}
+
+const hhmmTed = (ted) => `${String(ted.getHours()).padStart(2, '0')}:${String(ted.getMinutes()).padStart(2, '0')}`;
+
+// Co právě probíhá ve škole: { hodina } nebo { prestavkaDo, dalsi }, jinak null.
+export function tedVeSkole(hodiny, ted = new Date()) {
+  const t = hhmmTed(ted);
+  const h = hodiny.find((x) => x.od <= t && t < x.do);
+  if (h) return { hodina: h };
+  const dalsi = hodiny.find((x) => x.od > t);
+  if (dalsi && hodiny[0].od <= t) return { prestavkaDo: dalsi.od, dalsi };
+  return null;
+}
+
 export const NAZVY_DNU = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So'];
 
 export const denTydne = (datum) => new Date(datum + 'T12:00:00').getDay();

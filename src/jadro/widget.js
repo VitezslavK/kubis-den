@@ -3,7 +3,7 @@
 import { ziskej } from './uloziste.js';
 import { nactiDen, navykyDne } from './model.js';
 import { dnes } from './datum.js';
-import { blokyDne, blokUkolu } from './rozvrh.js';
+import { blokyDne, blokUkolu, hodinyBloku } from './rozvrh.js';
 import { soucet, polozkyDne, splnenaJidla, cil } from './jidlo.js';
 
 export function souhrnProWidget() {
@@ -22,6 +22,7 @@ export function souhrnProWidget() {
       typ: b.typ,
       od: b.od,
       do: b.do,
+      hodiny: hodinyBloku(b),
       ukoly: ukoly.filter((u) => blokUkolu(u, bloky) === b.id).map((u) => ({ text: u.text, hotovo: !!u.hotovo })),
     })),
     aktivity: navykyDne(datum).map((n) => ({ nazev: n.nazev, hotovo: !!den.navyky?.[n.id] })),

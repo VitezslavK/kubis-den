@@ -9,12 +9,14 @@ import WidgetKit
 // MARK: - Data
 
 struct Ukol: Codable, Hashable { var text: String; var hotovo: Bool }
+struct Hodina: Codable, Hashable { var cislo: Int; var od: String; var `do`: String }
 struct Blok: Codable, Hashable {
     var nazev: String
     var typ: String
     var od: String
     var `do`: String
     var ukoly: [Ukol]
+    var hodiny: [Hodina]? = nil
 }
 struct Plan: Codable, Hashable { var nazev: String; var termin: String }
 struct Aktivita: Codable, Hashable { var nazev: String; var hotovo: Bool }
@@ -101,7 +103,7 @@ struct Poskytovatel: TimelineProvider {
         // Nový záznam na začátku a konci každého bloku, ať widget přepne „teď“ sám.
         var casy: [Date] = [ted]
         for b in souhrn?.bloky ?? [] {
-            for hm in [b.od, b.do] {
+            for hm in [b.od, b.do] + (b.hodiny ?? []).flatMap({ [$0.od, $0.do] }) {
                 let c = hm.split(separator: ":").compactMap { Int($0) }
                 if c.count == 2, let d = kal.date(bySettingHour: c[0], minute: c[1], second: 0, of: ted), d > ted {
                     casy.append(d)
@@ -205,15 +207,28 @@ struct RadekUkolu: View {
 struct TedBlok: View {
     var z: Zaznam
     var maxUkolu: Int
+
+    /// Popisek nad názvem a název: „Teď · do 22:00“ + „Odpoledne“, ve škole
+    /// „Teď · do 9:35“ + „2. hodina“, o přestávce „Přestávka · do 9:45“ + „Škola“.
+    func popis(_ b: Blok) -> (String, String) {
+        guard z.ted != nil else { return ("Další · od \(cas(b.od))", b.nazev) }
+        let t = Zaznam.hhmm(z.date)
+        let hodiny = b.hodiny ?? []
+        if let h = hodiny.first(where: { $0.od <= t && t < $0.do }) { return ("Teď · do \(cas(h.do))", "\(h.cislo). hodina") }
+        if let dalsi = hodiny.first(where: { $0.od > t }) { return ("Přestávka · do \(cas(dalsi.od))", b.nazev) }
+        return ("Teď · do \(cas(b.do))", b.nazev)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             if let b = z.hlavni {
-                Label(z.ted == nil ? "Další · od \(cas(b.od))" : "Teď · do \(cas(b.do))", systemImage: ikona(b.typ))
+                let (nahore, nazev) = popis(b)
+                Label(nahore, systemImage: ikona(b.typ))
                     .font(.system(size: 11, weight: .bold).monospacedDigit())
                     .textCase(.uppercase)
                     .foregroundStyle(B.primarni)
                     .lineLimit(1)
-                Text(b.nazev).font(.system(size: 16, weight: .bold)).foregroundStyle(B.text).lineLimit(1)
+                Text(nazev).font(.system(size: 16, weight: .bold)).foregroundStyle(B.text).lineLimit(1)
                     .minimumScaleFactor(0.8)
                 let zbyva = b.ukoly.filter { !$0.hotovo }
                 if b.ukoly.isEmpty {

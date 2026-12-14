@@ -1,12 +1,13 @@
 // Můj den: den rozdělený na bloky (ráno, vlaky, škola, odpoledne) a v každém
 // úkoly, které si ten den napíšeš. Časy bloků jdou ze šablony pro den v týdnu
 // a jdou upravit jen pro jeden den (odpadlé hodiny) nebo natrvalo v šabloně.
+import { Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { Sunrise, TrainFront, School, Sun, Sparkles, Plus, Pencil, Zap, MessagesSquare, CalendarClock, Trash2 } from 'lucide-preact';
 import { useKlic, id } from '../jadro/uloziste.js';
 import { upravDen, VYCHOZI_VLAK } from '../jadro/model.js';
 import { hezkyDen, nazevDne } from '../jadro/datum.js';
-import { TYPY_BLOKU, NAZVY_DNU, denTydne, sablona, ulozSablonu, blokyDne, upravenyDen, ulozBlokyDne, blokUkolu, aktualniBlok, odDo } from '../jadro/rozvrh.js';
+import { TYPY_BLOKU, NAZVY_DNU, denTydne, sablona, ulozSablonu, blokyDne, upravenyDen, ulozBlokyDne, blokUkolu, aktualniBlok, odDo, hodinyBloku, tedVeSkole } from '../jadro/rozvrh.js';
 import { useDen, odhadKategorie } from './spolecne.jsx';
 import { ChodRychle } from './Jidlo.jsx';
 import { Panel, Zaskrtavatko, oznam } from '../komponenty.jsx';
@@ -126,6 +127,51 @@ function VlakVolba({ datum, blok, rezim, ukoly }) {
   );
 }
 
+const bezNuly = (hm) => hm.replace(/^0/, '');
+const minut = (a, b) => {
+  const [ah, am] = a.split(':').map(Number);
+  const [bh, bm] = b.split(':').map(Number);
+  return bh * 60 + bm - (ah * 60 + am);
+};
+
+// Vyučovací hodiny v bloku školy s časy a přestávkami; probíhající hodina je zvýrazněná.
+function Hodiny({ blok, ted }) {
+  const hodiny = hodinyBloku(blok);
+  if (!hodiny.length) return null;
+  const stav = ted ? tedVeSkole(hodiny) : null;
+  return (
+    <>
+      {stav?.prestavkaDo && (
+        <p class="male hodiny-stav">
+          Přestávka do {bezNuly(stav.prestavkaDo)}, pak {stav.dalsi.cislo}. hodina
+        </p>
+      )}
+      <ol class="hodiny" aria-label={`Hodiny: ${blok.nazev} ${odDo(blok)}`}>
+        {hodiny.map((h, i) => {
+          const pauza = i > 0 ? minut(hodiny[i - 1].do, h.od) : 0;
+          const tedHodina = stav?.hodina?.cislo === h.cislo;
+          return (
+            <Fragment key={h.cislo}>
+              {pauza >= 15 && (
+                <li class="hodiny-pauza">
+                  Velká přestávka {pauza} min
+                </li>
+              )}
+              <li class={tedHodina ? 'ted' : ''} aria-current={tedHodina ? 'time' : undefined}>
+                <span class="hodiny-cislo">{h.cislo}.</span>
+                <span class="cisla">
+                  {bezNuly(h.od)}–{bezNuly(h.do)}
+                </span>
+                {tedHodina && <span class="stitek ted-stitek">teď</span>}
+              </li>
+            </Fragment>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
 function Blok({ datum, blok, ukoly, ted, bloky, upravit }) {
   const d = useDen(datum);
   const Ikona = IKONY[blok.typ] || Sparkles;
@@ -148,6 +194,7 @@ function Blok({ datum, blok, ukoly, ted, bloky, upravit }) {
           )}
         </div>
         {blok.typ === 'rano' && <ChodRychle datum={datum} chod="snidane" />}
+        {blok.typ === 'skola' && <Hodiny blok={blok} ted={ted} />}
         {blok.typ === 'vlak' && <VlakVolba datum={datum} blok={blok} rezim={d.vlak?.[blok.id]} ukoly={ukoly} />}
         {ukoly.length > 0 && (
           <ul class="seznam blok-ukoly">
@@ -293,6 +340,12 @@ export function MujDen({ datum, jeDnes }) {
   useKlic('rozvrh', null);
   const [uprava, setUprava] = useState(false);
   const [ukol, setUkol] = useState(null);
+  const [, setTik] = useState(0);
+  useEffect(() => {
+    if (!jeDnes) return;
+    const t = setInterval(() => setTik((x) => x + 1), 30 * 1000);
+    return () => clearInterval(t);
+  }, [jeDnes]);
   const bloky = blokyDne(datum, d);
   const ted = jeDnes ? aktualniBlok(bloky) : null;
   const vBloku = {};
