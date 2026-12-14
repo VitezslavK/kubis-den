@@ -1,7 +1,7 @@
 // Sama se obnoví na novou verzi. Aplikace (hlavně v okně na Macu a v iPhonu)
 // bývá otevřená celé dny, takže by jinak pořád ukazovala starý kód.
 // Kontroluje dist/verze.json při návratu do aplikace a každých 10 minut;
-// obnoví se jen tehdy, když zrovna nepíšeš a není otevřený žádný panel.
+// viditelná aplikace se obnoví jen tehdy, když zrovna nepíšeš a není otevřený žádný panel.
 /* global __VERZE__ */
 const MOJE = typeof __VERZE__ === 'undefined' ? null : __VERZE__;
 
@@ -22,10 +22,11 @@ const zaneprazdneny = () => {
 let ceka = false;
 
 async function zkontroluj() {
-  if (!MOJE || document.visibilityState !== 'visible') return;
+  if (!MOJE) return;
   const v = await naWebu();
   if (!v || v === MOJE) return;
-  if (zaneprazdneny()) {
+  // Schované okno (třeba na Macu) se obnoví hned, viditelné jen když zrovna nepíšeš.
+  if (document.visibilityState === 'visible' && zaneprazdneny()) {
     ceka = true;
     return;
   }
